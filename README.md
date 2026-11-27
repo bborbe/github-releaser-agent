@@ -45,6 +45,7 @@ Env-driven (Kubernetes) — key variables:
 |---|---|
 | `APP_ID` / `INSTALLATION_ID` | GitHub App identity for the releaser (bypass actor on the target ruleset) |
 | `PEM_KEY` | GitHub App private key (mounted from a Secret) |
+| `CLUSTER` | Cluster name stamped on the `github_api_*` counters' `cluster` label (default `nuke`) |
 
 This agent does **not** read `REPO_ALLOWLIST`. Repo scope is enforced upstream by
 `github-release-watcher` (which does read it) plus the installation-access-token

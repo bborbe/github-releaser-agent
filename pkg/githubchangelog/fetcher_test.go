@@ -11,9 +11,12 @@ import (
 	"net/http/httptest"
 	"time"
 
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/githubchangelog"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 )
 
 var _ = Describe("httpFetcher", func() {
@@ -29,7 +32,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -48,7 +55,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(capturedAuth).To(Equal("Bearer test-token"))
@@ -66,7 +77,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(capturedAuth).To(BeEmpty())
@@ -85,7 +100,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "foo", "bar", "mybranch")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(capturedPath).To(Equal("/repos/foo/bar/contents/CHANGELOG.md"))
@@ -99,7 +118,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -113,7 +136,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -128,7 +155,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -145,7 +176,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -162,7 +197,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -175,7 +214,11 @@ var _ = Describe("httpFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -188,7 +231,11 @@ var _ = Describe("httpFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -201,7 +248,11 @@ var _ = Describe("httpFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "")
 
 		Expect(err).To(HaveOccurred())
@@ -219,7 +270,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -243,7 +298,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -260,7 +319,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		started := time.Now()
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		elapsed := time.Since(started)
@@ -279,11 +342,68 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := githubchangelog.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("status 403"))
 		Expect(requestCount).To(Equal(1))
+	})
+})
+
+var _ = Describe("github API metrics wiring", func() {
+	It("counts a production-constructor fetch with the full expected label set", func() {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"encoding": "base64",
+				"content":  "IyMgVW5yZWxlYXNlZAo=",
+			})
+		}))
+		defer server.Close()
+
+		registry := prometheus.NewRegistry()
+		metrics := githubapimetrics.New(registry, "test", "test-cluster")
+		fetcher := githubchangelog.NewHTTPFetcherForTest("test-token", server.URL, metrics)
+		_, err := fetcher.Fetch(context.Background(), "bborbe", "maintainer", "master")
+		Expect(err).NotTo(HaveOccurred())
+
+		want := map[string]string{
+			"service":    "github-releaser-agent",
+			"credential": "test",
+			"bucket":     "core",
+			"outcome":    "success",
+			"cluster":    "test-cluster",
+		}
+
+		var found *dto.Metric
+		families, err := registry.Gather()
+		Expect(err).NotTo(HaveOccurred())
+		for _, mf := range families {
+			if mf.GetName() != "github_api_calls_total" {
+				continue
+			}
+			for _, m := range mf.GetMetric() {
+				labels := map[string]string{}
+				for _, lp := range m.GetLabel() {
+					labels[lp.GetName()] = lp.GetValue()
+				}
+				if labels["outcome"] == "success" && m.GetCounter().GetValue() == 1 {
+					found = m
+				}
+			}
+		}
+		Expect(found).NotTo(BeNil())
+
+		got := map[string]string{}
+		for _, lp := range found.GetLabel() {
+			got[lp.GetName()] = lp.GetValue()
+		}
+		Expect(got).To(Equal(want))
+		Expect(found.GetCounter().GetValue()).To(Equal(1.0))
 	})
 })

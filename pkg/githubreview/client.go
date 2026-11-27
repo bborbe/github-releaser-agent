@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/bborbe/errors"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	libhttp "github.com/bborbe/http"
 	"github.com/golang/glog"
 )
@@ -78,8 +79,8 @@ type Client interface {
 }
 
 // NewHTTPClient returns the production client against api.github.com.
-func NewHTTPClient(token string) Client {
-	return newHTTPClientWithBase(token, "https://api.github.com")
+func NewHTTPClient(token string, apiMetrics githubapimetrics.Metrics) Client {
+	return newHTTPClientWithBase(token, "https://api.github.com", apiMetrics)
 }
 
 // newHTTPClientWithBase is the test seam — package-private so tests via
@@ -87,11 +88,14 @@ func NewHTTPClient(token string) Client {
 // Client interface (not *httpClient) so the concrete type stays private
 // and future interface changes are a one-step edit. Mirrors
 // githubchangelog.newHTTPFetcherWithBase pattern.
-func newHTTPClientWithBase(token, apiBase string) Client {
+func newHTTPClientWithBase(
+	token, apiBase string,
+	apiMetrics githubapimetrics.Metrics,
+) Client {
 	return &httpClient{
 		client: &http.Client{
 			Timeout:   15 * time.Second,
-			Transport: retryTransportFor(apiBase),
+			Transport: retryTransportFor(apiBase, apiMetrics.Transport(http.DefaultTransport)),
 		},
 		token:   token,
 		apiBase: apiBase,
@@ -105,14 +109,14 @@ func newHTTPClientWithBase(token, apiBase string) Client {
 // seconds are deferred so they would not otherwise exceed the client's
 // 15-second timeout and surface as a context-deadline error rather than as
 // the rate-limit response.
-func retryTransportFor(apiBase string) http.RoundTripper {
+func retryTransportFor(apiBase string, inner http.RoundTripper) http.RoundTripper {
 	hosts := []string{"api.github.com"}
 	if u, err := url.Parse(apiBase); err == nil && u.Hostname() != "" &&
 		u.Hostname() != "api.github.com" {
 		hosts = append(hosts, u.Hostname())
 	}
 	return libhttp.NewRoundTripperRetryWithBackoff(
-		http.DefaultTransport,
+		inner,
 		libhttp.RetryBackoffOptions{RetryHosts: hosts, MaxWait: 5 * time.Second},
 	)
 }

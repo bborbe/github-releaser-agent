@@ -1,5 +1,12 @@
 ---
-status: draft
+status: completed
+summary: Added pkg/githubapimetrics counting GitHub API round trips by path-derived bucket with service/credential/cluster labels, threaded it inside the retry transport of all four GitHub clients, wired the per-run registry and CLUSTER flag in both entry points, and covered it with tests and docs.
+execution_id: github-releaser-agent-metrics-exec-018-github-api-counters
+dark-factory-version: v0.198.17
+created: "2026-11-27T23:45:20Z"
+queued: "2026-11-27T23:45:20Z"
+started: "2026-11-27T23:46:25Z"
+completed: "2026-11-27T23:50:54Z"
 ---
 
 # Count this agent's GitHub API calls per rate-limit bucket

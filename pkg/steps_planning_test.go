@@ -17,11 +17,13 @@ import (
 	"github.com/bborbe/github-releaser-agent/mocks"
 	pkg "github.com/bborbe/github-releaser-agent/pkg"
 	"github.com/bborbe/github-releaser-agent/pkg/factory"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/githubtags"
 	"github.com/bborbe/github-releaser-agent/pkg/maintainerconfig"
 	domain "github.com/bborbe/vault-cli/pkg/domain"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 // intPtr returns a pointer to i. CompareResult.BehindBy is a pointer so an
@@ -2862,6 +2864,7 @@ var _ = func() *agentlib.Agent {
 		"",
 		map[string]string{},
 		false, // spec 060: per-run allowMajor
+		githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
 	)
 }
 

@@ -10,8 +10,10 @@ import (
 	agentlib "github.com/bborbe/agent"
 	claudelib "github.com/bborbe/agent/claude"
 	"github.com/bborbe/github-releaser-agent/pkg/factory"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 var _ = Describe("CreateAgentProvider", func() {
@@ -25,6 +27,7 @@ var _ = Describe("CreateAgentProvider", func() {
 			"",
 			map[string]string{},
 			false,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
 		)
 	})
 
@@ -53,6 +56,7 @@ var _ = Describe("CreateAgentProvider", func() {
 			"",
 			map[string]string{},
 			false,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
 		)
 		Expect(agent).NotTo(BeNil())
 		// The agent-lib does not expose the phase list on *Agent; the

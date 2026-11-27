@@ -19,10 +19,12 @@ import (
 	"github.com/bborbe/errors"
 	"github.com/bborbe/github-releaser-agent/pkg"
 	"github.com/bborbe/github-releaser-agent/pkg/factory"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/githubauth"
 	libsentry "github.com/bborbe/sentry"
 	"github.com/bborbe/service"
 	"github.com/bborbe/vault-cli/pkg/domain"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 func main() {
@@ -92,6 +94,11 @@ func (a *application) Run(ctx context.Context, _ libsentry.Client) error {
 		a.AllowMajor,
 	)
 
+	apiMetrics := githubapimetrics.New(
+		prometheus.NewRegistry(),
+		githubapimetrics.Credential(a.AppID),
+		"local",
+	)
 	provider := factory.CreateAgentProvider(
 		a.ClaudeConfigDir,
 		a.AgentDir,
@@ -99,6 +106,7 @@ func (a *application) Run(ctx context.Context, _ libsentry.Client) error {
 		resolvedToken,
 		env,
 		a.AllowMajor,
+		apiMetrics,
 	)
 	agent, err := provider.Get(ctx, agentlib.TaskType(a.TaskType))
 	if err != nil {

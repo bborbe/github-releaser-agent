@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- feat: count every GitHub API HTTP round trip in `pkg/githubapimetrics` and expose it as `github_api_calls_total` and `github_api_rate_limited_total` on the per-run pushgateway registry, split by rate-limit bucket (core, search, graphql) derived from the request path, outcome, App id and a new `CLUSTER` label; the counting transport sits inside the retry transport so each wire attempt is counted
+
 ## v0.11.5
 
 - fix: the GitHub HTTP clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) now defer any rate-limit retry whose wait exceeds five seconds, so the caller sees the real 429/403 response promptly instead of blocking until the client's 15-second timeout surfaces a context-deadline error; shorter waits are still slept and retried
