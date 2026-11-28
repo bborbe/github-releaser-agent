@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -79,7 +80,16 @@ type Client interface {
 
 // NewHTTPClient returns the production client against api.github.com.
 func NewHTTPClient(token string) Client {
-	return newHTTPClientWithBase(token, "https://api.github.com")
+	return newHTTPClientWithBase(token, apiBaseFromEnv())
+}
+
+// apiBaseFromEnv returns GITHUB_API_BASE_URL when set, so a probe can point
+// this client at a stub, and the production GitHub API otherwise.
+func apiBaseFromEnv() string {
+	if v := os.Getenv("GITHUB_API_BASE_URL"); v != "" {
+		return v
+	}
+	return "https://api.github.com"
 }
 
 // newHTTPClientWithBase is the test seam — package-private so tests via

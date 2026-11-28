@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"time"
 
 	"github.com/bborbe/github-releaser-agent/pkg/githubreview"
@@ -910,3 +911,60 @@ type createReleaseRequestForTest struct {
 	Name    string `json:"name"`
 	Body    string `json:"body"`
 }
+
+var _ = Describe("apiBaseFromEnv", func() {
+	ctx := context.Background()
+
+	restoreEnv := func() {
+		previous, had := os.LookupEnv("GITHUB_API_BASE_URL")
+		DeferCleanup(func() {
+			if had {
+				_ = os.Setenv("GITHUB_API_BASE_URL", previous)
+			} else {
+				_ = os.Unsetenv("GITHUB_API_BASE_URL")
+			}
+		})
+	}
+
+	It("production constructor uses api.github.com when unset", func() {
+		restoreEnv()
+		_ = os.Unsetenv("GITHUB_API_BASE_URL")
+
+		Expect(githubreview.APIBaseFromEnv()).To(Equal("https://api.github.com"))
+
+		reached := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reached = true
+		}))
+		defer server.Close()
+
+		client := githubreview.NewHTTPClient("")
+		reqCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		defer cancel()
+		_, _ = client.TagExists(reqCtx, "bborbe", "github-releaser-agent", "v1.0.0")
+
+		Expect(reached).To(BeFalse())
+	})
+
+	It("production constructor honours GITHUB_API_BASE_URL", func() {
+		reached := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reached = true
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"ref":    "refs/tags/v1.0.0",
+				"object": map[string]string{"sha": "abc123", "type": "commit"},
+			})
+		}))
+		defer server.Close()
+
+		GinkgoT().Setenv("GITHUB_API_BASE_URL", server.URL)
+
+		client := githubreview.NewHTTPClient("test-token")
+		sha, err := client.TagExists(ctx, "bborbe", "github-releaser-agent", "v1.0.0")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(sha).To(Equal("abc123"))
+		Expect(reached).To(BeTrue())
+	})
+})

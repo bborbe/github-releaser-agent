@@ -1,5 +1,12 @@
 ---
-status: draft
+status: completed
+summary: Made the GitHub API base URL configurable via GITHUB_API_BASE_URL in all four HTTP clients, with tests and a CHANGELOG entry
+execution_id: releaser-seam-exec-019-api-base-seam
+dark-factory-version: v0.198.17
+created: "2026-11-28T19:06:39Z"
+queued: "2026-11-28T19:06:39Z"
+started: "2026-11-28T19:07:55Z"
+completed: "2026-11-28T19:09:57Z"
 ---
 
 <summary>

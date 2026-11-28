@@ -8,3 +8,7 @@ package maintainerconfig
 // URL. Exported only via export_test.go so tests can substitute httptest
 // server URLs without exposing the seam in the production API.
 var NewHTTPFetcherForTest = newHTTPFetcherWithBase
+
+// APIBaseFromEnv exposes apiBaseFromEnv for external tests, so the
+// production default and the environment override can both be asserted.
+var APIBaseFromEnv = apiBaseFromEnv
