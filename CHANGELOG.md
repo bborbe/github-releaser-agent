@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.12.0
 
 - feat: the GitHub API base URL is now configurable per agent via `GITHUB_API_BASE_URL`. Unset, all four clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) keep using `https://api.github.com` exactly as before; set, each client sends its requests to the named base and the retry transport follows it, so a controlled rate-limit probe can point a client at a stub without a code change
 
