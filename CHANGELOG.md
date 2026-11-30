@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- feat: the GitHub API base URL is now configurable per agent via `GITHUB_API_BASE_URL`. Unset, all four clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) keep using `https://api.github.com` exactly as before; set, each client sends its requests to the named base and the retry transport follows it, so a controlled rate-limit probe can point a client at a stub without a code change
+
 ## v0.11.6
 
 - fix: the four GitHub HTTP clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) now bound the total retry sleep rather than a single wait. `MaxWait` drops from five seconds to one so the worst case across the default five attempts (5 × 1s = 5s) stays inside the client's 15-second timeout; previously a server sending a repeated short `Retry-After` could accumulate 25 seconds of sleeping and surface `retry wait cancelled: context deadline exceeded` instead of the real 429/403. A wait beyond one second is still deferred immediately, so the rate-limit response is returned promptly

@@ -20,6 +20,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -43,14 +44,24 @@ type Fetcher interface {
 // has a 15-second timeout — operations that exceed this return a wrapped
 // context-deadline-exceeded error.
 func NewHTTPFetcher(token string) Fetcher {
+	apiBase := apiBaseFromEnv()
 	return &httpFetcher{
 		client: &http.Client{
 			Timeout:   15 * time.Second,
-			Transport: retryTransportFor("https://api.github.com"),
+			Transport: retryTransportFor(apiBase),
 		},
 		token:   token,
-		apiBase: "https://api.github.com",
+		apiBase: apiBase,
 	}
+}
+
+// apiBaseFromEnv returns GITHUB_API_BASE_URL when set, so a probe can point
+// this client at a stub, and the production GitHub API otherwise.
+func apiBaseFromEnv() string {
+	if v := os.Getenv("GITHUB_API_BASE_URL"); v != "" {
+		return v
+	}
+	return "https://api.github.com"
 }
 
 // retryTransportFor wraps the default transport with the shared rate-limit
