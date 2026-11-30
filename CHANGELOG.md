@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - feat: count every GitHub API HTTP round trip in `pkg/githubapimetrics` and expose it as `github_api_calls_total` and `github_api_rate_limited_total` on the per-run pushgateway registry, split by rate-limit bucket (core, search, graphql) derived from the request path, outcome, App id and a new `CLUSTER` label; the counting transport sits inside the retry transport so each wire attempt is counted
 
+## v0.12.0
+
+- feat: the GitHub API base URL is now configurable per agent via `GITHUB_API_BASE_URL`. Unset, all four clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) keep using `https://api.github.com` exactly as before; set, each client sends its requests to the named base and the retry transport follows it, so a controlled rate-limit probe can point a client at a stub without a code change
+
+## v0.11.6
+
+- fix: the four GitHub HTTP clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) now bound the total retry sleep rather than a single wait. `MaxWait` drops from five seconds to one so the worst case across the default five attempts (5 × 1s = 5s) stays inside the client's 15-second timeout; previously a server sending a repeated short `Retry-After` could accumulate 25 seconds of sleeping and surface `retry wait cancelled: context deadline exceeded` instead of the real 429/403. A wait beyond one second is still deferred immediately, so the rate-limit response is returned promptly
+
 ## v0.11.5
 
 - fix: the GitHub HTTP clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) now defer any rate-limit retry whose wait exceeds five seconds, so the caller sees the real 429/403 response promptly instead of blocking until the client's 15-second timeout surfaces a context-deadline error; shorter waits are still slept and retried

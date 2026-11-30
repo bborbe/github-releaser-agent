@@ -11,3 +11,7 @@ var NewHTTPTagsFetcherForTest = newHTTPTagsFetcherWithBase
 
 // NextLink is exported for unit-testing the Link header parser.
 var NextLink = nextLink
+
+// APIBaseFromEnv exposes apiBaseFromEnv for external tests, so the
+// production default and the environment override can both be asserted.
+var APIBaseFromEnv = apiBaseFromEnv

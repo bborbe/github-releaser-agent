@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"time"
 
@@ -767,6 +768,36 @@ var _ = Describe("httpTagsFetcher", func() {
 		Expect(elapsed).To(BeNumerically("<", 5*time.Second))
 	})
 
+	It(
+		"32b: bounds the total retry sleep so a repeated four-second wait does not exhaust the deadline",
+		func() {
+			requestCount := 0
+			server := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					requestCount++
+					w.Header().Set("Retry-After", "4")
+					w.WriteHeader(http.StatusTooManyRequests)
+				}),
+			)
+			defer server.Close()
+
+			fetcher := githubtags.NewHTTPTagsFetcherForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
+			started := time.Now()
+			_, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
+			elapsed := time.Since(started)
+
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("status 429"))
+			Expect(err.Error()).NotTo(ContainSubstring("context deadline exceeded"))
+			Expect(requestCount).To(Equal(1))
+			Expect(elapsed).To(BeNumerically("<", 5*time.Second))
+		},
+	)
+
 	It("33: does not retry a plain 403", func() {
 		requestCount := 0
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -894,5 +925,65 @@ var _ = Describe("CompareCommits", func() {
 		Expect(err).To(HaveOccurred())
 
 		Expect(reached).To(BeFalse())
+	})
+})
+
+var _ = Describe("apiBaseFromEnv", func() {
+	ctx := context.Background()
+
+	restoreEnv := func() {
+		previous, had := os.LookupEnv("GITHUB_API_BASE_URL")
+		DeferCleanup(func() {
+			if had {
+				_ = os.Setenv("GITHUB_API_BASE_URL", previous)
+			} else {
+				_ = os.Unsetenv("GITHUB_API_BASE_URL")
+			}
+		})
+	}
+
+	It("production constructor uses api.github.com when unset", func() {
+		restoreEnv()
+		_ = os.Unsetenv("GITHUB_API_BASE_URL")
+
+		Expect(githubtags.APIBaseFromEnv()).To(Equal("https://api.github.com"))
+
+		reached := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reached = true
+		}))
+		defer server.Close()
+
+		fetcher := githubtags.NewHTTPTagsFetcher(
+			"",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
+		reqCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		defer cancel()
+		_, _ = fetcher.LatestSemverTag(reqCtx, "bborbe", "github-releaser-agent")
+
+		Expect(reached).To(BeFalse())
+	})
+
+	It("production constructor honours GITHUB_API_BASE_URL", func() {
+		reached := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reached = true
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode([]map[string]string{{"name": "v1.0.0"}})
+		}))
+		defer server.Close()
+
+		GinkgoT().Setenv("GITHUB_API_BASE_URL", server.URL)
+
+		fetcher := githubtags.NewHTTPTagsFetcher(
+			"test-token",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
+		tag, err := fetcher.LatestSemverTag(ctx, "bborbe", "github-releaser-agent")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(tag).To(Equal("v1.0.0"))
+		Expect(reached).To(BeTrue())
 	})
 })

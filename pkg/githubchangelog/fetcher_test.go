@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"time"
 
 	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
@@ -405,5 +406,68 @@ var _ = Describe("github API metrics wiring", func() {
 		}
 		Expect(got).To(Equal(want))
 		Expect(found.GetCounter().GetValue()).To(Equal(1.0))
+	})
+})
+
+var _ = Describe("apiBaseFromEnv", func() {
+	ctx := context.Background()
+
+	restoreEnv := func() {
+		previous, had := os.LookupEnv("GITHUB_API_BASE_URL")
+		DeferCleanup(func() {
+			if had {
+				_ = os.Setenv("GITHUB_API_BASE_URL", previous)
+			} else {
+				_ = os.Unsetenv("GITHUB_API_BASE_URL")
+			}
+		})
+	}
+
+	It("production constructor uses api.github.com when unset", func() {
+		restoreEnv()
+		_ = os.Unsetenv("GITHUB_API_BASE_URL")
+
+		Expect(githubchangelog.APIBaseFromEnv()).To(Equal("https://api.github.com"))
+
+		reached := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reached = true
+		}))
+		defer server.Close()
+
+		fetcher := githubchangelog.NewHTTPFetcher(
+			"",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
+		reqCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+		defer cancel()
+		_, _ = fetcher.Fetch(reqCtx, "bborbe", "maintainer", "master")
+
+		Expect(reached).To(BeFalse())
+	})
+
+	It("production constructor honours GITHUB_API_BASE_URL", func() {
+		reached := false
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			reached = true
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"encoding": "base64",
+				"content":  "IyMgVW5yZWxlYXNlZAo=",
+			})
+		}))
+		defer server.Close()
+
+		GinkgoT().Setenv("GITHUB_API_BASE_URL", server.URL)
+
+		fetcher := githubchangelog.NewHTTPFetcher(
+			"test-token",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
+		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
+
+		Expect(err).NotTo(HaveOccurred())
+		Expect(data).To(Equal([]byte("## Unreleased\n")))
+		Expect(reached).To(BeTrue())
 	})
 })
