@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- chore: update github.com/bborbe/agent to v0.150.0, github.com/bborbe/collection to v1.21.10, github.com/bborbe/cqrs to v0.6.19, github.com/bborbe/http to v1.28.3, github.com/bborbe/kafka to v1.30.5, github.com/bborbe/maintainer to v0.52.2, github.com/bborbe/time to v1.27.31, github.com/bborbe/validation to v1.5.13, github.com/bborbe/vault-cli to v0.203.1, github.com/onsi/ginkgo/v2 to v2.35.0
+
 ## v0.12.0
 
 - feat: the GitHub API base URL is now configurable per agent via `GITHUB_API_BASE_URL`. Unset, all four clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) keep using `https://api.github.com` exactly as before; set, each client sends its requests to the named base and the retry transport follows it, so a controlled rate-limit probe can point a client at a stub without a code change
