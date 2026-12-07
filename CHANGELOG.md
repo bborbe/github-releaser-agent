@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - feat: count every GitHub API HTTP round trip in `pkg/githubapimetrics` and expose it as `github_api_calls_total` and `github_api_rate_limited_total` on the per-run pushgateway registry, split by rate-limit bucket (core, search, graphql) derived from the request path, outcome, App id and a new `CLUSTER` label; the counting transport sits inside the retry transport so each wire attempt is counted
 
+## v0.12.1
+
+- chore: update github.com/bborbe/agent to v0.150.0, github.com/bborbe/collection to v1.21.10, github.com/bborbe/cqrs to v0.6.19, github.com/bborbe/http to v1.28.3, github.com/bborbe/kafka to v1.30.5, github.com/bborbe/maintainer to v0.52.2, github.com/bborbe/time to v1.27.31, github.com/bborbe/validation to v1.5.13, github.com/bborbe/vault-cli to v0.203.1, github.com/onsi/ginkgo/v2 to v2.35.0
+
 ## v0.12.0
 
 - feat: the GitHub API base URL is now configurable per agent via `GITHUB_API_BASE_URL`. Unset, all four clients (`githubtags`, `githubchangelog`, `githubreview`, `maintainerconfig`) keep using `https://api.github.com` exactly as before; set, each client sends its requests to the named base and the retry transport follows it, so a controlled rate-limit probe can point a client at a stub without a code change
