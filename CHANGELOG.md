@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.12.2
 
 - chore: update github.com/bborbe/maintainer to v0.53.0 so this agent's strict `.maintainer.yaml` parse accepts `prReviewer.triggerMode`; without the bump a repo that sets the key fails this agent's planning step with `field triggerMode not found`
 
