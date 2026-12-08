@@ -2,9 +2,7 @@ module github.com/bborbe/github-releaser-agent
 
 go 1.27.4
 
-replace (
-	github.com/opencontainers/runtime-spec => github.com/opencontainers/runtime-spec v1.2.0
-)
+replace github.com/opencontainers/runtime-spec => github.com/opencontainers/runtime-spec v1.2.0
 
 require (
 	github.com/bborbe/agent v0.150.0
@@ -13,7 +11,7 @@ require (
 	github.com/bborbe/errors v1.7.1
 	github.com/bborbe/http v1.28.3
 	github.com/bborbe/kafka v1.30.5
-	github.com/bborbe/maintainer v0.52.2
+	github.com/bborbe/maintainer v0.53.0
 	github.com/bborbe/sentry v1.11.1
 	github.com/bborbe/service v1.12.2
 	github.com/bborbe/time v1.27.31
