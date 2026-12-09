@@ -856,20 +856,16 @@ var _ = Describe("AIReviewStep", func() {
 		// (the override masks the underlying failure for triage
 		// purposes; the boolean + FailedChecks assertions are the
 		// load-bearing contract).
-		Context("transport-error fail-closed", func() {
+		// Spec 007 — infra-error vs content-failure classification. An
+		// unreadable evidence source (CommittedFiles error, missing
+		// CHANGELOG) is an infrastructure fault, not a content verdict.
+		// A genuine content failure keeps today's shape; an unreachable
+		// faithfulness LLM stays OverallUnknown; an infra error outranks
+		// a content failure.
+		Context("infra-error vs content-failure (spec 007)", func() {
 			It(
-				"CommittedFiles error sets UnexpectedFileChange=true and appends CheckUnexpectedFileChange",
+				"CommittedFilesErrorYieldsInfraError: unreadable diff is an infra error, not a content verdict",
 				func() {
-					// Spec 059 prompt 4 — C1 fail-closed regression
-					// guard. Prior to the fix, a transient
-					// CommittedFiles error left the check silently
-					// passing; a single git blip could let an
-					// unexpected-file commit land without the human
-					// reviewer being alerted.
-					//
-					// Use a real on-disk workdir so the
-					// result.Workdir != "" short-circuit is bypassed
-					// and the CommittedFiles call actually fires.
 					workdir, err := os.MkdirTemp("", "ai-review-test-")
 					Expect(err).NotTo(HaveOccurred())
 					DeferCleanup(func() { _ = os.RemoveAll(workdir) })
@@ -880,9 +876,6 @@ var _ = Describe("AIReviewStep", func() {
 						0o600,
 					)).To(Succeed())
 
-					// Two structural checks pass: tag exists at expected
-					// SHA + changelog header is rewritten. Only the
-					// CommittedFiles path needs to fail.
 					fakeClient.TagExistsReturns("abc123", nil)
 					fakeClient.ResolveTagCommitReturns("abc123", nil)
 					fakeClient.FetchChangelogReturns(
@@ -893,10 +886,8 @@ var _ = Describe("AIReviewStep", func() {
 						nil,
 						errors.New("git: lstat workdir: no such file or directory"),
 					)
-					// Drive checkFaithfulness to OverallUnknown so the
-					// assertion on output.Approved = false is not
-					// contaminated by a pass-path artifact.
-					fakeRunner.RunReturns(nil, errors.New("claude unavailable"))
+					// Default BeforeEach stubFaithfulLLM produces pass,
+					// so the only failure is the unreadable diff.
 
 					result, md := runStep(taskWithResult("abc123", "v1.0.0", "released", workdir))
 
@@ -905,6 +896,101 @@ var _ = Describe("AIReviewStep", func() {
 
 					review := extractReview(md)
 					Expect(review.Approved).To(BeFalse())
+					Expect(review.Overall).To(Equal(pkg.OverallInfraError))
+					Expect(review.InfraError).NotTo(BeEmpty())
+					Expect(review.Checks.UnexpectedFileChange).To(BeFalse())
+					Expect(review.FailedChecks).NotTo(ContainElement(pkg.CheckUnexpectedFileChange))
+					Expect(review.Notes).To(ContainSubstring("infra error"))
+					Expect(review.Notes).NotTo(ContainSubstring("failed checks"))
+				},
+			)
+
+			It(
+				"UnreadableChangelogYieldsInfraError: an unreadable CHANGELOG is an infra error",
+				func() {
+					workdir, err := os.MkdirTemp("", "ai-review-test-")
+					Expect(err).NotTo(HaveOccurred())
+					DeferCleanup(func() { _ = os.RemoveAll(workdir) })
+					// No CHANGELOG.md: the diff is readable, the
+					// faithfulness read is not.
+
+					fakeClient.TagExistsReturns("abc123", nil)
+					fakeClient.ResolveTagCommitReturns("abc123", nil)
+					fakeClient.FetchChangelogReturns(
+						[]byte("## v1.0.0\n\n- feat\n"),
+						nil,
+					)
+					fakeOps.CommittedFilesReturns([]string{"CHANGELOG.md"}, nil)
+
+					result, md := runStep(taskWithResult("abc123", "v1.0.0", "released", workdir))
+
+					Expect(result.NextPhase).To(Equal("human_review"))
+
+					review := extractReview(md)
+					Expect(review.Overall).To(Equal(pkg.OverallInfraError))
+					Expect(review.InfraError).NotTo(BeEmpty())
+					Expect(review.FailedChecks).NotTo(ContainElement(pkg.CheckFaithfulness))
+					Expect(review.Notes).To(ContainSubstring("infra error"))
+				},
+			)
+
+			It(
+				"LLMUnreachableStaysUnknown: an unreachable LLM is still OverallUnknown, not infra",
+				func() {
+					workdir, err := os.MkdirTemp("", "ai-review-test-")
+					Expect(err).NotTo(HaveOccurred())
+					DeferCleanup(func() { _ = os.RemoveAll(workdir) })
+					Expect(os.WriteFile(
+						filepath.Join(workdir, "CHANGELOG.md"),
+						[]byte("## v1.0.0\n\n- feat\n"),
+						0o600,
+					)).To(Succeed())
+
+					fakeClient.TagExistsReturns("abc123", nil)
+					fakeClient.ResolveTagCommitReturns("abc123", nil)
+					fakeClient.FetchChangelogReturns(
+						[]byte("## v1.0.0\n\n- feat\n"),
+						nil,
+					)
+					fakeOps.CommittedFilesReturns([]string{"CHANGELOG.md"}, nil)
+					fakeRunner.RunReturns(nil, errors.New("claude unavailable"))
+
+					result, md := runStep(taskWithResult("abc123", "v1.0.0", "released", workdir))
+
+					Expect(result.NextPhase).To(Equal("human_review"))
+
+					review := extractReview(md)
+					Expect(review.Overall).To(Equal(pkg.OverallUnknown))
+					Expect(review.InfraError).To(BeEmpty())
+				},
+			)
+
+			It(
+				"InfraErrorWinsOverContentFailure: an infra error outranks a content failure",
+				func() {
+					workdir, err := os.MkdirTemp("", "ai-review-test-")
+					Expect(err).NotTo(HaveOccurred())
+					DeferCleanup(func() { _ = os.RemoveAll(workdir) })
+					// No CHANGELOG.md (infra) + an extra committed file
+					// (genuine content failure).
+
+					fakeClient.TagExistsReturns("abc123", nil)
+					fakeClient.ResolveTagCommitReturns("abc123", nil)
+					fakeClient.FetchChangelogReturns(
+						[]byte("## v1.0.0\n\n- feat\n"),
+						nil,
+					)
+					fakeOps.CommittedFilesReturns(
+						[]string{"CHANGELOG.md", "extra.go"},
+						nil,
+					)
+
+					result, md := runStep(taskWithResult("abc123", "v1.0.0", "released", workdir))
+
+					Expect(result.NextPhase).To(Equal("human_review"))
+
+					review := extractReview(md)
+					Expect(review.Overall).To(Equal(pkg.OverallInfraError))
 					Expect(review.Checks.UnexpectedFileChange).To(BeTrue())
 					Expect(review.FailedChecks).To(ContainElement(pkg.CheckUnexpectedFileChange))
 				},
