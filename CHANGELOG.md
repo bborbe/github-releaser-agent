@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.12.4
 
 - fix: report an unreadable `ai_review` evidence source (missing workdir, `git diff-tree` failure, unreadable CHANGELOG) as `overall: "infra_error"` with an `infra_error` field and an empty `failed_checks`, instead of a content verdict (`UnexpectedFileChange` / `Faithfulness`); an infra error outranks a content failure, and the LLM-unreachable path stays `unknown`
 
