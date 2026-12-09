@@ -44,9 +44,10 @@ const (
 
 // Overall verdict values for ReviewOutput.Overall.
 const (
-	OverallPass    = "pass"
-	OverallFail    = "fail"
-	OverallUnknown = "unknown"
+	OverallPass       = "pass"
+	OverallFail       = "fail"
+	OverallUnknown    = "unknown"
+	OverallInfraError = "infra_error"
 )
 
 // Stable check names recorded in ReviewOutput.FailedChecks. Spec AC 15
@@ -205,7 +206,7 @@ type ReviewOutput struct {
 	PerEntry []FaithfulnessVerdict `json:"per_entry,omitempty"`
 
 	// Overall is the rolled-up semantic verdict: OverallPass |
-	// OverallFail | OverallUnknown.
+	// OverallFail | OverallUnknown | OverallInfraError.
 	//   - OverallPass:    every PerEntry is FaithfulnessPresent AND
 	//                     no UnexpectedFileChange AND every structural
 	//                     check is true.
@@ -215,7 +216,17 @@ type ReviewOutput struct {
 	//   - OverallUnknown: the LLM was unreachable; the rest of the
 	//                     review is still written (structural checks)
 	//                     but Approved is false and push is skipped.
+	//   - OverallInfraError: a check could not read the evidence it
+	//                     needs (missing workdir, unreadable CHANGELOG,
+	//                     git diff failure). Approved is false, InfraError
+	//                     names the unreadable input, and FailedChecks
+	//                     carries no content-check name. Precedence:
+	//                     infra_error > unknown > fail > pass.
 	Overall string `json:"overall"`
+
+	// InfraError names the evidence a check could not read, when
+	// Overall == OverallInfraError. Empty otherwise.
+	InfraError string `json:"infra_error,omitempty"`
 
 	// UnexpectedFiles lists the file paths the commit touched that
 	// were NOT in the expected set. Empty when
@@ -370,10 +381,12 @@ func (s *aiReviewStep) Run(ctx context.Context, md *agentlib.Markdown) (*agentli
 	// for a post-push verification phase that re-enables these.
 
 	// (2) Unexpected-file-change check — local workdir inspection.
-	unexpected := s.checkUnexpectedFileChange(ctx, &checks, result, &failedChecks)
+	unexpected, unexpectedInfraErr := s.checkUnexpectedFileChange(
+		ctx, &checks, result, &failedChecks,
+	)
 
 	// (3) Faithfulness LLM call.
-	faithfulnessOverall, perEntry := s.checkFaithfulness(
+	faithfulnessOverall, perEntry, faithfulnessInfraErr := s.checkFaithfulness(
 		ctx,
 		plan,
 		result,
@@ -381,15 +394,18 @@ func (s *aiReviewStep) Run(ctx context.Context, md *agentlib.Markdown) (*agentli
 		&failedChecks,
 	)
 
-	// (4) Roll up overall verdict.
-	overall, approved := rollupVerdict(faithfulnessOverall, failedChecks)
+	// (4) Roll up overall verdict. An infra error outranks a content
+	// failure: it means a check could not read its evidence at all.
+	infraErr := firstNonNilError(unexpectedInfraErr, faithfulnessInfraErr)
+	overall, approved := rollupVerdict(faithfulnessOverall, failedChecks, infraErr)
 
 	output := ReviewOutput{
 		Approved:        approved,
 		Checks:          checks,
-		Notes:           s.notesFor(failedChecks),
+		Notes:           s.notesFor(failedChecks, infraErr),
 		PerEntry:        perEntry,
 		Overall:         overall,
+		InfraError:      infraErrorText(infraErr),
 		UnexpectedFiles: unexpected,
 		FailedChecks:    failedChecks,
 	}
@@ -1304,11 +1320,13 @@ func shortCircuitNotes(obs remoteObservation, tag string) string {
 //
 // Returns the diff (committed - expected) for the UnexpectedFiles
 // output slice. On workdir-empty short-circuit the check is skipped
-// silently and an empty diff is returned. On CommittedFiles error
-// the check fails closed: checks.UnexpectedFileChange=true,
-// CheckUnexpectedFileChange appended to failedChecks, empty diff
-// returned. The release trust model requires fail-closed on
-// transient errors — a git blip must not leave the check passing.
+// silently and an empty diff is returned.
+//
+// On CommittedFiles error the check reports an infrastructure error:
+// checks.UnexpectedFileChange stays false and nothing is appended to
+// failedChecks, because "the diff could not be read" is not "the
+// commit touched unexpected files". The caller rolls the returned
+// error up into OverallInfraError, which outranks a content failure.
 //
 // isSubsetIncludingChangelog is the same shared helper used by
 // steps_execution.go (guardCommittedFiles): committed must be a subset
@@ -1321,20 +1339,18 @@ func (s *aiReviewStep) checkUnexpectedFileChange(
 	checks *ReviewChecks,
 	result *ResultOutput,
 	failedChecks *[]string,
-) []string {
+) ([]string, error) {
 	if result.Workdir == "" {
-		return nil
+		return nil, nil
 	}
 	files, err := s.ops.CommittedFiles(ctx, result.Workdir)
 	if err != nil {
-		checks.UnexpectedFileChange = true
-		*failedChecks = append(*failedChecks, CheckUnexpectedFileChange)
 		glog.V(2).Infof(
-			"ai_review: check=%s result=false: CommittedFiles error: %v",
+			"ai_review: check=%s skipped: CommittedFiles error (infra): %v",
 			CheckUnexpectedFileChange,
 			err,
 		)
-		return nil
+		return nil, errors.Wrapf(ctx, err, "ai_review: CommittedFiles")
 	}
 	// The expected set: CHANGELOG.md + detected plugin manifests.
 	// We invoke plugin.DetectManifests even when result.Workdir is
@@ -1360,10 +1376,10 @@ func (s *aiReviewStep) checkUnexpectedFileChange(
 			files,
 			expected,
 		)
-		return diffStringSet(files, expected)
+		return diffStringSet(files, expected), nil
 	}
 	glog.V(2).Infof("ai_review: check=%s result=true", CheckUnexpectedFileChange)
-	return nil
+	return nil, nil
 }
 
 // checkFaithfulness invokes the ClaudeRunner once with the embedded
@@ -1385,33 +1401,35 @@ func (s *aiReviewStep) checkFaithfulness(
 	result *ResultOutput,
 	checks *ReviewChecks,
 	failedChecks *[]string,
-) (string, []FaithfulnessVerdict) {
+) (string, []FaithfulnessVerdict, error) {
 	if result.Workdir == "" {
 		// No workdir → no final body to read. Cannot run the
 		// semantic check; mark unknown so the operator triages.
 		checks.FaithfulnessOK = false
 		*failedChecks = append(*failedChecks, CheckFaithfulness)
-		return OverallUnknown, nil
+		return OverallUnknown, nil, nil
 	}
 	changelogPath := filepath.Join(result.Workdir, changelogFileName)
 	content, err := os.ReadFile(
 		changelogPath,
 	) // #nosec G304 -- workdir is os.TempDir-rooted; filename is constant
 	if err != nil {
-		glog.Warningf("ai_review: read CHANGELOG failed: %v", err)
+		// The workdir was named but the CHANGELOG could not be read —
+		// typically a cross-pod hop left a deterministic path that does
+		// not exist. That is an infrastructure fault, not a content
+		// verdict; report it as such.
+		glog.Warningf("ai_review: read CHANGELOG failed (infra): %v", err)
 		checks.FaithfulnessOK = false
-		*failedChecks = append(*failedChecks, CheckFaithfulness)
-		return OverallUnknown, nil
+		return "", nil, errors.Wrapf(ctx, err, "ai_review: read CHANGELOG")
 	}
 	// ExtractSectionBody takes the heading TEXT (the part after
 	// "## "), so strip the "## " prefix from plan.NextVersionHeader.
 	headingText := strings.TrimPrefix(plan.NextVersionHeader, "## ")
 	finalBody, err := changelog.ExtractSectionBody(ctx, content, headingText)
 	if err != nil {
-		glog.Warningf("ai_review: extract section body failed: %v", err)
+		glog.Warningf("ai_review: extract section body failed (infra): %v", err)
 		checks.FaithfulnessOK = false
-		*failedChecks = append(*failedChecks, CheckFaithfulness)
-		return OverallUnknown, nil
+		return "", nil, errors.Wrapf(ctx, err, "ai_review: extract section body")
 	}
 	prompt := prompts.ChangelogFaithfulnessPrompt() +
 		"\n\n## Original ## Unreleased body\n\n" + plan.OriginalUnreleased +
@@ -1421,14 +1439,14 @@ func (s *aiReviewStep) checkFaithfulness(
 		glog.Warningf("ai_review: faithfulness LLM call failed: %v", err)
 		checks.FaithfulnessOK = false
 		*failedChecks = append(*failedChecks, CheckFaithfulness)
-		return OverallUnknown, nil
+		return OverallUnknown, nil, nil
 	}
 	resp, err := prompts.ParseFaithfulnessResponse(ctx, claudeResult.Result)
 	if err != nil {
 		glog.Warningf("ai_review: parse faithfulness response failed: %v", err)
 		checks.FaithfulnessOK = false
 		*failedChecks = append(*failedChecks, CheckFaithfulness)
-		return OverallUnknown, nil
+		return OverallUnknown, nil, nil
 	}
 
 	// Map FaithfulnessLLMResponse → flat ReviewOutput.PerEntry list.
@@ -1453,16 +1471,19 @@ func (s *aiReviewStep) checkFaithfulness(
 
 	if resp.Overall == OverallPass {
 		checks.FaithfulnessOK = true
-		return OverallPass, perEntry
+		return OverallPass, perEntry, nil
 	}
 	checks.FaithfulnessOK = false
 	*failedChecks = append(*failedChecks, CheckFaithfulness)
-	return OverallFail, perEntry
+	return OverallFail, perEntry, nil
 }
 
 // notesFor returns a human-readable one-liner naming each failed check,
 // or "all checks passed" on success. Mirrors today's behavior.
-func (s *aiReviewStep) notesFor(failedChecks []string) string {
+func (s *aiReviewStep) notesFor(failedChecks []string, infraErr error) string {
+	if infraErr != nil {
+		return "infra error: " + infraErr.Error()
+	}
 	if len(failedChecks) == 0 {
 		return "all checks passed"
 	}
@@ -1477,7 +1498,14 @@ func (s *aiReviewStep) notesFor(failedChecks []string) string {
 func rollupVerdict(
 	faithfulnessOverall string,
 	failedChecks []string,
+	infraErr error,
 ) (overall string, approved bool) {
+	if infraErr != nil {
+		// An infra error outranks every content verdict: the check could
+		// not read its evidence, so its content conclusion is untrusted.
+		// Precedence: infra_error > unknown > fail > pass.
+		return OverallInfraError, false
+	}
 	overall = OverallPass
 	approved = true
 	if len(failedChecks) > 0 || faithfulnessOverall == OverallUnknown {
@@ -1491,6 +1519,24 @@ func rollupVerdict(
 		overall = OverallUnknown
 	}
 	return overall, approved
+}
+
+// firstNonNilError returns the first non-nil error, or nil when all are nil.
+func firstNonNilError(errs ...error) error {
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// infraErrorText renders an infra error for ReviewOutput.InfraError.
+func infraErrorText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return err.Error()
 }
 
 // diffStringSet returns the set difference a - b as a sorted slice.
