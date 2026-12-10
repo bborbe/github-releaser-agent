@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - feat: count every GitHub API HTTP round trip in `pkg/githubapimetrics` and expose it as `github_api_calls_total` and `github_api_rate_limited_total` on the per-run pushgateway registry, split by rate-limit bucket (core, search, graphql) derived from the request path, outcome, App id and a new `CLUSTER` label; the counting transport sits inside the retry transport so each wire attempt is counted
 
+## v0.12.4
+
+- fix: report an unreadable `ai_review` evidence source (missing workdir, `git diff-tree` failure, unreadable CHANGELOG) as `overall: "infra_error"` with an `infra_error` field and an empty `failed_checks`, instead of a content verdict (`UnexpectedFileChange` / `Faithfulness`); an infra error outranks a content failure, and the LLM-unreachable path stays `unknown`
+
 ## v0.12.3
 
 - chore: update Go to 1.27.5 and github.com/bborbe/agent to v0.151.0, github.com/bborbe/collection to v1.21.11, github.com/bborbe/errors to v1.7.2, github.com/bborbe/http to v1.29.1, github.com/bborbe/kafka to v1.30.6, github.com/bborbe/sentry to v1.11.3, github.com/bborbe/service to v1.12.3, github.com/bborbe/time to v1.27.32, github.com/bborbe/validation to v1.5.14, github.com/bborbe/vault-cli to v0.209.0, github.com/onsi/ginkgo/v2 to v2.36.0, github.com/onsi/gomega to v1.45.0
