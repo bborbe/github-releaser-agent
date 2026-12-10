@@ -13,9 +13,11 @@ import (
 	"os"
 	"time"
 
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/githubreview"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 var _ = Describe("httpClient", func() {
@@ -37,7 +39,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			sha, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -53,7 +59,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v99.0.0")
 
 			Expect(err).To(HaveOccurred())
@@ -68,7 +78,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).To(HaveOccurred())
@@ -77,7 +91,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("rejects empty owner", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "", "maintainer", "v1.0.0")
 
 			Expect(err).To(HaveOccurred())
@@ -86,7 +104,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("rejects empty repo", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "", "v1.0.0")
 
 			Expect(err).To(HaveOccurred())
@@ -95,7 +117,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("rejects empty tag", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "")
 
 			Expect(err).To(HaveOccurred())
@@ -120,7 +146,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("my-secret-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"my-secret-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -145,7 +175,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -162,7 +196,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).To(HaveOccurred())
@@ -190,7 +228,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			sha, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -209,7 +251,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			started := time.Now()
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 			elapsed := time.Since(started)
@@ -233,7 +279,11 @@ var _ = Describe("httpClient", func() {
 				)
 				defer server.Close()
 
-				client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+				client := githubreview.NewHTTPClientForTest(
+					"test-token",
+					server.URL,
+					githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+				)
 				started := time.Now()
 				_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 				elapsed := time.Since(started)
@@ -256,7 +306,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).To(HaveOccurred())
@@ -281,7 +335,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			sha, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "tag-sha-123")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -303,7 +361,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			sha, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "tag-sha-123")
 
 			Expect(err).To(HaveOccurred())
@@ -327,7 +389,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "tag-sha-123")
 
 			Expect(err).To(HaveOccurred())
@@ -343,7 +409,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "tag-sha-123")
 
 			Expect(err).To(HaveOccurred())
@@ -352,7 +422,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("rejects empty owner", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "", "maintainer", "tag-sha-123")
 
 			Expect(err).To(HaveOccurred())
@@ -361,7 +435,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("rejects empty repo", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "bborbe", "", "tag-sha-123")
 
 			Expect(err).To(HaveOccurred())
@@ -370,7 +448,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("rejects empty tagSHA", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "")
 
 			Expect(err).To(HaveOccurred())
@@ -387,7 +469,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "tag-sha-123")
 
 			Expect(err).To(HaveOccurred())
@@ -409,7 +495,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			data, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -428,7 +518,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			data, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -447,7 +541,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).To(HaveOccurred())
@@ -467,7 +565,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).To(HaveOccurred())
@@ -483,7 +585,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).To(HaveOccurred())
@@ -492,7 +598,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("rejects empty owner", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "", "maintainer")
 
 			Expect(err).To(HaveOccurred())
@@ -501,7 +611,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("rejects empty repo", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "")
 
 			Expect(err).To(HaveOccurred())
@@ -518,7 +632,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).To(HaveOccurred())
@@ -540,7 +658,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -562,7 +684,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("my-secret-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"my-secret-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -583,7 +709,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			data, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -602,7 +732,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest(token, server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				token,
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).To(HaveOccurred())
@@ -620,7 +754,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest(token, server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				token,
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).To(HaveOccurred())
@@ -647,7 +785,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token-xyz", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token-xyz",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "tag-sha-123")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -672,7 +814,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "tag-sha-123")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -689,7 +835,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.ResolveTagCommit(ctx, "bborbe", "maintainer", "nonexistent")
 
 			Expect(err).To(HaveOccurred())
@@ -713,7 +863,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token-abc", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token-abc",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -735,7 +889,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).NotTo(HaveOccurred())
@@ -752,7 +910,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.FetchChangelog(ctx, "bborbe", "maintainer")
 
 			Expect(err).To(HaveOccurred())
@@ -771,7 +933,11 @@ var _ = Describe("httpClient", func() {
 			)
 			server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.TagExists(ctx, "bborbe", "maintainer", "v1.0.0")
 
 			Expect(err).To(HaveOccurred())
@@ -793,7 +959,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			created, err := client.CreateRelease(
 				ctx, "bborbe", "example", "v1.0.0", "v1.0.0", "notes",
 			)
@@ -810,7 +980,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			created, err := client.CreateRelease(
 				ctx, "bborbe", "example", "v1.0.0", "v1.0.0", "notes",
 			)
@@ -837,7 +1011,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest("my-secret-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"my-secret-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			created, err := client.CreateRelease(
 				ctx, "bborbe", "example", "v1.2.3", "v1.2.3", "release notes",
 			)
@@ -863,7 +1041,11 @@ var _ = Describe("httpClient", func() {
 			)
 			server.Close()
 
-			client := githubreview.NewHTTPClientForTest("test-token", server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			created, err := client.CreateRelease(
 				ctx, "bborbe", "example", "v1.0.0", "v1.0.0", "notes",
 			)
@@ -874,7 +1056,11 @@ var _ = Describe("httpClient", func() {
 		})
 
 		It("CreateReleaseRejectsEmptyOwnerRepoTag", func() {
-			client := githubreview.NewHTTPClientForTest("test-token", "https://api.github.com")
+			client := githubreview.NewHTTPClientForTest(
+				"test-token",
+				"https://api.github.com",
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.CreateRelease(ctx, "", "example", "v1.0.0", "v1.0.0", "notes")
 
 			Expect(err).To(HaveOccurred())
@@ -892,7 +1078,11 @@ var _ = Describe("httpClient", func() {
 			)
 			defer server.Close()
 
-			client := githubreview.NewHTTPClientForTest(token, server.URL)
+			client := githubreview.NewHTTPClientForTest(
+				token,
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			_, err := client.CreateRelease(
 				ctx, "bborbe", "example", "v1.0.0", "v1.0.0", "notes",
 			)
@@ -938,7 +1128,10 @@ var _ = Describe("apiBaseFromEnv", func() {
 		}))
 		defer server.Close()
 
-		client := githubreview.NewHTTPClient("")
+		client := githubreview.NewHTTPClient(
+			"",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		reqCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
 		defer cancel()
 		_, _ = client.TagExists(reqCtx, "bborbe", "github-releaser-agent", "v1.0.0")
@@ -960,7 +1153,10 @@ var _ = Describe("apiBaseFromEnv", func() {
 
 		GinkgoT().Setenv("GITHUB_API_BASE_URL", server.URL)
 
-		client := githubreview.NewHTTPClient("test-token")
+		client := githubreview.NewHTTPClient(
+			"test-token",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		sha, err := client.TagExists(ctx, "bborbe", "github-releaser-agent", "v1.0.0")
 
 		Expect(err).NotTo(HaveOccurred())

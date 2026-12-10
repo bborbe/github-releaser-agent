@@ -14,9 +14,11 @@ import (
 	"time"
 
 	"github.com/bborbe/errors"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/maintainerconfig"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 var _ = Describe("httpFetcher", func() {
@@ -36,7 +38,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -50,7 +56,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(errors.Is(err, maintainerconfig.ErrFileNotFound)).To(BeTrue())
@@ -64,7 +74,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -81,7 +95,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -104,7 +122,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -119,7 +141,11 @@ var _ = Describe("httpFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "", "maintainer", "master")
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("owner empty"))
@@ -131,7 +157,11 @@ var _ = Describe("httpFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "", "master")
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("repo empty"))
@@ -143,7 +173,11 @@ var _ = Describe("httpFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "")
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("ref empty"))
@@ -161,7 +195,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		Expect(err).NotTo(HaveOccurred())
 
@@ -190,7 +228,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "tts-mcp", "master")
 		Expect(err).NotTo(HaveOccurred())
 
@@ -229,7 +271,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "github-update-go-watcher", "master")
 		Expect(err).NotTo(HaveOccurred())
 
@@ -252,7 +298,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("test-token", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(capturedAuth).To(Equal("Bearer test-token"))
@@ -265,7 +315,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("decode json"))
@@ -281,7 +335,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring(`unsupported encoding "utf-8"`))
@@ -297,7 +355,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("base64 decode"))
@@ -310,7 +372,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring(`unsupported encoding ""`))
@@ -335,7 +401,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -352,7 +422,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		started := time.Now()
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 		elapsed := time.Since(started)
@@ -376,7 +450,11 @@ var _ = Describe("httpFetcher", func() {
 			)
 			defer server.Close()
 
-			fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+			fetcher := maintainerconfig.NewHTTPFetcherForTest(
+				"",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			started := time.Now()
 			_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 			elapsed := time.Since(started)
@@ -397,7 +475,11 @@ var _ = Describe("httpFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcherForTest("", server.URL)
+		fetcher := maintainerconfig.NewHTTPFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).To(HaveOccurred())
@@ -432,7 +514,10 @@ var _ = Describe("apiBaseFromEnv", func() {
 		}))
 		defer server.Close()
 
-		fetcher := maintainerconfig.NewHTTPFetcher("")
+		fetcher := maintainerconfig.NewHTTPFetcher(
+			"",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		reqCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
 		defer cancel()
 		_, _ = fetcher.Fetch(reqCtx, "bborbe", "maintainer", "master")
@@ -456,7 +541,10 @@ var _ = Describe("apiBaseFromEnv", func() {
 
 		GinkgoT().Setenv("GITHUB_API_BASE_URL", server.URL)
 
-		fetcher := maintainerconfig.NewHTTPFetcher("test-token")
+		fetcher := maintainerconfig.NewHTTPFetcher(
+			"test-token",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		data, err := fetcher.Fetch(ctx, "bborbe", "maintainer", "master")
 
 		Expect(err).NotTo(HaveOccurred())

@@ -17,6 +17,7 @@ import (
 	"github.com/bborbe/cqrs/base"
 	releaserpkg "github.com/bborbe/github-releaser-agent/pkg"
 	"github.com/bborbe/github-releaser-agent/pkg/git"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/githubchangelog"
 	"github.com/bborbe/github-releaser-agent/pkg/githubreview"
 	"github.com/bborbe/github-releaser-agent/pkg/githubtags"
@@ -108,13 +109,14 @@ func CreateAgent(
 	ghToken string,
 	env map[string]string,
 	allowMajor bool,
+	apiMetrics githubapimetrics.Metrics,
 ) *agentlib.Agent {
 	// AI-review LLM is read-only — same tool policy as planning.
 	aiReviewTools := claudelib.AllowedTools{}
 	planningRunner := CreateClaudeRunner(claudeConfigDir, agentDir, model, env, planningTools)
-	fetcher := githubchangelog.NewHTTPFetcher(ghToken)
-	maintainerConfigFetcher := maintainerconfig.NewHTTPFetcher(ghToken)
-	tagsFetcher := githubtags.NewHTTPTagsFetcher(ghToken)
+	fetcher := githubchangelog.NewHTTPFetcher(ghToken, apiMetrics)
+	maintainerConfigFetcher := maintainerconfig.NewHTTPFetcher(ghToken, apiMetrics)
+	tagsFetcher := githubtags.NewHTTPTagsFetcher(ghToken, apiMetrics)
 	planningStep := releaserpkg.NewPlanningStep(
 		planningRunner,
 		fetcher,
@@ -126,7 +128,7 @@ func CreateAgent(
 	executionOps := CreateGitOps()
 	executionStep := releaserpkg.NewExecutionStep(executionOps, ghToken)
 
-	reviewClient := githubreview.NewHTTPClient(ghToken)
+	reviewClient := githubreview.NewHTTPClient(ghToken, apiMetrics)
 	aiReviewRunner := CreateClaudeRunner(
 		claudeConfigDir,
 		agentDir,
@@ -164,8 +166,17 @@ func CreateAgentProvider(
 	ghToken string,
 	env map[string]string,
 	allowMajor bool,
+	apiMetrics githubapimetrics.Metrics,
 ) agentlib.AgentProvider {
-	domainAgent := CreateAgent(claudeConfigDir, agentDir, model, ghToken, env, allowMajor)
+	domainAgent := CreateAgent(
+		claudeConfigDir,
+		agentDir,
+		model,
+		ghToken,
+		env,
+		allowMajor,
+		apiMetrics,
+	)
 	healthcheckRunner := CreateClaudeRunner(
 		claudeConfigDir,
 		agentDir,

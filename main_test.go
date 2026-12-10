@@ -5,6 +5,7 @@
 package main_test
 
 import (
+	"os/exec"
 	"testing"
 	"time"
 
@@ -14,11 +15,33 @@ import (
 	"github.com/onsi/gomega/gexec"
 )
 
+var binaryPath string
+
+var _ = BeforeSuite(func() {
+	var err error
+	binaryPath, err = gexec.Build("github.com/bborbe/github-releaser-agent", "-mod=mod")
+	Expect(err).NotTo(HaveOccurred())
+})
+
+var _ = AfterSuite(func() {
+	gexec.CleanupBuildArtifacts()
+})
+
 var _ = Describe("Main", func() {
 	It("Compiles", func() {
-		var err error
-		_, err = gexec.Build("github.com/bborbe/github-releaser-agent", "-mod=mod")
+		Expect(binaryPath).NotTo(BeEmpty())
+	})
+
+	It("accepts --cluster and still fails on the missing required task input", func() {
+		command := exec.Command(binaryPath, "--cluster", "nuke-dev")
+		session, err := gexec.Start(command, GinkgoWriter, GinkgoWriter)
 		Expect(err).NotTo(HaveOccurred())
+		Eventually(session).Should(gexec.Exit())
+
+		output := string(session.Out.Contents()) + string(session.Err.Contents())
+		Expect(output).To(ContainSubstring("task-content"))
+		Expect(output).NotTo(ContainSubstring("flag provided but not defined"))
+		Expect(output).NotTo(ContainSubstring("unknown flag"))
 	})
 })
 

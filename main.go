@@ -28,6 +28,7 @@ import (
 	"github.com/bborbe/errors"
 	"github.com/bborbe/github-releaser-agent/pkg"
 	"github.com/bborbe/github-releaser-agent/pkg/factory"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/githubauth"
 	libkafka "github.com/bborbe/kafka"
 	libsentry "github.com/bborbe/sentry"
@@ -96,10 +97,17 @@ type application struct {
 
 	PushgatewayURL string `required:"false" arg:"pushgateway-url" env:"PUSHGATEWAY_URL" usage:"Prometheus PushGateway URL"          default:"http://pushgateway:9090"`
 	TaskType       string `required:"false" arg:"task-type"       env:"TASK_TYPE"       usage:"Task type label for metric grouping" default:"unknown"`
+
+	Cluster string `required:"false" arg:"cluster" env:"CLUSTER" usage:"Cluster name stamped on the github_api_* counters' cluster label" default:"nuke"`
 }
 
 func (a *application) Run(ctx context.Context, _ libsentry.Client) error {
 	registry := prometheus.NewRegistry()
+	apiMetrics := githubapimetrics.New(
+		registry,
+		githubapimetrics.Credential(a.AppID),
+		a.Cluster,
+	)
 	jobMetrics := libmetrics.NewJobMetrics(registry, libtime.NewCurrentDateTime())
 	pusher := push.New(a.PushgatewayURL, libmetrics.BuildJobMetricsName(agentName)).
 		Grouping("agent", agentName).
@@ -149,6 +157,7 @@ func (a *application) Run(ctx context.Context, _ libsentry.Client) error {
 		resolvedToken,
 		env,
 		a.AllowMajor,
+		apiMetrics,
 	)
 	agent, err := provider.Get(ctx, agentlib.TaskType(a.TaskType))
 	if err != nil {

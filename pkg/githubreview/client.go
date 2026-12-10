@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/bborbe/errors"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	libhttp "github.com/bborbe/http"
 	"github.com/golang/glog"
 )
@@ -79,8 +80,8 @@ type Client interface {
 }
 
 // NewHTTPClient returns the production client against api.github.com.
-func NewHTTPClient(token string) Client {
-	return newHTTPClientWithBase(token, apiBaseFromEnv())
+func NewHTTPClient(token string, apiMetrics githubapimetrics.Metrics) Client {
+	return newHTTPClientWithBase(token, apiBaseFromEnv(), apiMetrics)
 }
 
 // apiBaseFromEnv returns GITHUB_API_BASE_URL when set, so a probe can point
@@ -97,11 +98,14 @@ func apiBaseFromEnv() string {
 // Client interface (not *httpClient) so the concrete type stays private
 // and future interface changes are a one-step edit. Mirrors
 // githubchangelog.newHTTPFetcherWithBase pattern.
-func newHTTPClientWithBase(token, apiBase string) Client {
+func newHTTPClientWithBase(
+	token, apiBase string,
+	apiMetrics githubapimetrics.Metrics,
+) Client {
 	return &httpClient{
 		client: &http.Client{
 			Timeout:   15 * time.Second,
-			Transport: retryTransportFor(apiBase),
+			Transport: retryTransportFor(apiBase, apiMetrics.Transport(http.DefaultTransport)),
 		},
 		token:   token,
 		apiBase: apiBase,
@@ -117,14 +121,14 @@ func newHTTPClientWithBase(token, apiBase string) Client {
 // client's 15-second timeout, leaving ten seconds for the requests themselves.
 // A longer wait is deferred, so the rate-limit response is returned promptly
 // instead of surfacing as a context-deadline error.
-func retryTransportFor(apiBase string) http.RoundTripper {
+func retryTransportFor(apiBase string, inner http.RoundTripper) http.RoundTripper {
 	hosts := []string{"api.github.com"}
 	if u, err := url.Parse(apiBase); err == nil && u.Hostname() != "" &&
 		u.Hostname() != "api.github.com" {
 		hosts = append(hosts, u.Hostname())
 	}
 	return libhttp.NewRoundTripperRetryWithBackoff(
-		http.DefaultTransport,
+		inner,
 		libhttp.RetryBackoffOptions{RetryHosts: hosts, MaxWait: 1 * time.Second},
 	)
 }

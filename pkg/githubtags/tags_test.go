@@ -15,9 +15,11 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/githubtags"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 var _ = Describe("httpTagsFetcher", func() {
@@ -39,7 +41,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -53,7 +59,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -67,7 +77,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -81,7 +95,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -95,7 +113,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).To(HaveOccurred())
@@ -110,7 +132,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).To(HaveOccurred())
@@ -124,7 +150,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).To(HaveOccurred())
@@ -140,7 +170,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).To(HaveOccurred())
@@ -157,7 +191,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).To(HaveOccurred())
@@ -174,7 +212,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -190,7 +232,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -207,7 +253,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -221,7 +271,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.LatestSemverTag(ctx, "", "bar")
 
 		Expect(err).To(HaveOccurred())
@@ -234,7 +288,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.LatestSemverTag(ctx, "foo", "")
 
 		Expect(err).To(HaveOccurred())
@@ -266,7 +324,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		serverBase = server.URL
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -282,7 +344,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -331,7 +397,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		serverBase = server.URL
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).To(HaveOccurred())
@@ -363,7 +433,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		sha, err := fetcher.CommitSHAForTag(ctx, "bborbe", "tts-mcp", "v0.3.1")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -380,7 +454,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		sha, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v0.9.0")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -397,7 +475,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		sha, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v9.9.9")
 
 		Expect(sha).To(BeEmpty())
@@ -414,7 +496,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 
 		// no v prefix
 		_, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "0.3.1")
@@ -436,7 +522,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "")
 
 		Expect(err).To(HaveOccurred())
@@ -450,7 +540,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		)
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 
 		_, err := fetcher.CommitSHAForTag(ctx, "", "bar", "v1.0.0")
 		Expect(err).To(HaveOccurred())
@@ -467,7 +561,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v1.0.0")
 
 		Expect(err).To(HaveOccurred())
@@ -481,7 +579,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v1.0.0")
 
 		Expect(err).To(HaveOccurred())
@@ -496,7 +598,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v1.0.0")
 
 		Expect(err).To(HaveOccurred())
@@ -513,7 +619,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v0.3.1")
 
 		Expect(err).To(HaveOccurred())
@@ -551,7 +661,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		serverBase = server.URL
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		sha, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v0.3.1")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -569,7 +683,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v1.0.0")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -587,7 +705,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CommitSHAForTag(ctx, "foo", "bar", "v1.0.0")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -610,7 +732,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		latest, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).NotTo(HaveOccurred())
@@ -627,7 +753,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		started := time.Now()
 		_, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 		elapsed := time.Since(started)
@@ -651,7 +781,11 @@ var _ = Describe("httpTagsFetcher", func() {
 			)
 			defer server.Close()
 
-			fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+			fetcher := githubtags.NewHTTPTagsFetcherForTest(
+				"test-token",
+				server.URL,
+				githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+			)
 			started := time.Now()
 			_, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 			elapsed := time.Since(started)
@@ -672,7 +806,11 @@ var _ = Describe("httpTagsFetcher", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.LatestSemverTag(ctx, "foo", "bar")
 
 		Expect(err).To(HaveOccurred())
@@ -696,7 +834,11 @@ var _ = Describe("CompareCommits", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		got, err := fetcher.CompareCommits(ctx, "owner", "repo", "base", "head")
 		Expect(err).NotTo(HaveOccurred())
 
@@ -718,7 +860,11 @@ var _ = Describe("CompareCommits", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		got, err := fetcher.CompareCommits(ctx, "owner", "repo", "base", "head")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(got.BehindBy).To(BeNil())
@@ -731,7 +877,11 @@ var _ = Describe("CompareCommits", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CompareCommits(ctx, "owner", "repo", "base", "head")
 		Expect(err).To(HaveOccurred())
 	})
@@ -743,7 +893,11 @@ var _ = Describe("CompareCommits", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		_, err := fetcher.CompareCommits(ctx, "owner", "repo", "base", "head")
 		Expect(err).To(HaveOccurred())
 	})
@@ -755,7 +909,11 @@ var _ = Describe("CompareCommits", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcherForTest("test-token", server.URL)
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 
 		_, err := fetcher.CompareCommits(ctx, "", "repo", "base", "head")
 		Expect(err).To(HaveOccurred())
@@ -796,7 +954,10 @@ var _ = Describe("apiBaseFromEnv", func() {
 		}))
 		defer server.Close()
 
-		fetcher := githubtags.NewHTTPTagsFetcher("")
+		fetcher := githubtags.NewHTTPTagsFetcher(
+			"",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		reqCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
 		defer cancel()
 		_, _ = fetcher.LatestSemverTag(reqCtx, "bborbe", "github-releaser-agent")
@@ -815,7 +976,10 @@ var _ = Describe("apiBaseFromEnv", func() {
 
 		GinkgoT().Setenv("GITHUB_API_BASE_URL", server.URL)
 
-		fetcher := githubtags.NewHTTPTagsFetcher("test-token")
+		fetcher := githubtags.NewHTTPTagsFetcher(
+			"test-token",
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
 		tag, err := fetcher.LatestSemverTag(ctx, "bborbe", "github-releaser-agent")
 
 		Expect(err).NotTo(HaveOccurred())

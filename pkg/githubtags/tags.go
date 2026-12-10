@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/bborbe/errors"
+	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	"github.com/bborbe/github-releaser-agent/pkg/semver"
 	libhttp "github.com/bborbe/http"
 	"github.com/golang/glog"
@@ -94,12 +95,15 @@ var ErrTagNotFound = stderrors.New("githubtags: tag not found on remote")
 // empty token sends no Authorization header. The internal http.Client
 // has a 15-second timeout — operations that exceed this return a wrapped
 // context-deadline-exceeded error.
-func NewHTTPTagsFetcher(token string) TagsFetcher {
+func NewHTTPTagsFetcher(token string, apiMetrics githubapimetrics.Metrics) TagsFetcher {
 	apiBase := apiBaseFromEnv()
 	return &httpTagsFetcher{
 		client: &http.Client{
-			Timeout:   15 * time.Second,
-			Transport: retryTransportFor(apiBase),
+			Timeout: 15 * time.Second,
+			Transport: retryTransportFor(
+				apiBase,
+				apiMetrics.Transport(http.DefaultTransport),
+			),
 		},
 		token:   token,
 		apiBase: apiBase,
@@ -124,25 +128,28 @@ func apiBaseFromEnv() string {
 // client's 15-second timeout, leaving ten seconds for the requests themselves.
 // A longer wait is deferred, so the rate-limit response is returned promptly
 // instead of surfacing as a context-deadline error.
-func retryTransportFor(apiBase string) http.RoundTripper {
+func retryTransportFor(apiBase string, inner http.RoundTripper) http.RoundTripper {
 	hosts := []string{"api.github.com"}
 	if u, err := url.Parse(apiBase); err == nil && u.Hostname() != "" &&
 		u.Hostname() != "api.github.com" {
 		hosts = append(hosts, u.Hostname())
 	}
 	return libhttp.NewRoundTripperRetryWithBackoff(
-		http.DefaultTransport,
+		inner,
 		libhttp.RetryBackoffOptions{RetryHosts: hosts, MaxWait: 1 * time.Second},
 	)
 }
 
 // newHTTPTagsFetcherWithBase is an internal constructor used by tests to
 // point the fetcher at a test server. Not exported.
-func newHTTPTagsFetcherWithBase(token, apiBase string) TagsFetcher {
+func newHTTPTagsFetcherWithBase(
+	token, apiBase string,
+	apiMetrics githubapimetrics.Metrics,
+) TagsFetcher {
 	return &httpTagsFetcher{
 		client: &http.Client{
 			Timeout:   15 * time.Second,
-			Transport: retryTransportFor(apiBase),
+			Transport: retryTransportFor(apiBase, apiMetrics.Transport(http.DefaultTransport)),
 		},
 		token:   token,
 		apiBase: apiBase,
