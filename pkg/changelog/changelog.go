@@ -42,6 +42,21 @@ func isVersionHeader(headingText string) bool {
 	return versionHeaderRe.MatchString(headingText)
 }
 
+// HasUnreleasedSection reports whether content contains a "## " heading that
+// is not a version header, using the same lenient rule as
+// ExtractUnreleasedBullets (so ## Unreleased, ## WIP and ## Next all count).
+// An empty file has none.
+func HasUnreleasedSection(content []byte) bool {
+	scanner := bufio.NewScanner(bytes.NewReader(content))
+	for scanner.Scan() {
+		line := scanner.Text()
+		if isHeading(line) && !isVersionHeader(parseHeading(line)) {
+			return true
+		}
+	}
+	return false
+}
+
 // ValidateUnreleased checks whether the CHANGELOG content is in a releaseable state.
 // It returns (valid, reason, line) where valid is true if the Unreleased section exists
 // as the first ## heading and contains at least one "- " bullet entry.

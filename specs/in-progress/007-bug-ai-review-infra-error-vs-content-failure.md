@@ -1,7 +1,8 @@
 ---
-status: generating
+status: prompted
 approved: "2026-12-09T22:01:59Z"
 generating: "2026-12-13T18:33:59Z"
+prompted: "2026-12-13T18:54:09Z"
 branch: dark-factory/bug-ai-review-infra-error-vs-content-failure
 ---
 

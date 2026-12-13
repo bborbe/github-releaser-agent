@@ -203,6 +203,8 @@ Run the full suite and `make ensure format generate test addlicense lint vet` af
 <verification>
 Run from the repo root:
 
+Do **not** run `make precommit`: Trivy cannot reach ghcr.io from this container, so it hangs and then exits non-zero. Run only the network-free chain below.
+
 ```
 go test ./pkg/githubcommits/... -args -ginkgo.focus='from-commits fixture' -ginkgo.v
 make test

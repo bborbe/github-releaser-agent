@@ -195,6 +195,8 @@ Add a `Context("from-commits insert (spec 008)")` inside the existing `Describe(
 <verification>
 Run from the repo root:
 
+Do **not** run `make precommit`: Trivy cannot reach ghcr.io from this container, so it hangs and then exits non-zero. Run only the network-free chain below.
+
 ```
 make test
 go test ./pkg/ ./pkg/changelog/... -args -ginkgo.focus='InsertVersionSection|from-commits insert' -ginkgo.v

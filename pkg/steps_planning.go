@@ -15,6 +15,7 @@ import (
 	"github.com/bborbe/errors"
 	"github.com/bborbe/github-releaser-agent/pkg/changelog"
 	"github.com/bborbe/github-releaser-agent/pkg/githubchangelog"
+	"github.com/bborbe/github-releaser-agent/pkg/githubcommits"
 	"github.com/bborbe/github-releaser-agent/pkg/githubtags"
 	"github.com/bborbe/github-releaser-agent/pkg/maintainerconfig"
 	"github.com/bborbe/github-releaser-agent/pkg/prompts"
@@ -37,6 +38,10 @@ const minRefMatchLen = 7
 // releaseTagVerdictEscalate is the log token for the non-matching branch of
 // the release-tag check. The matching branch logs PlanOutcomeNothingToRelease.
 const releaseTagVerdictEscalate = "escalate"
+
+// changelogFromCommits is the .maintainer.yaml marker value that selects the
+// commit-built release section instead of the hand-written ## Unreleased path.
+const changelogFromCommits = "from-commits"
 
 // isHexString reports whether s is non-empty and consists only of hex
 // digits. Non-hex refs (e.g. a branch name like "main") can never match a
@@ -150,9 +155,12 @@ func (s *planningStep) ShouldRun(_ context.Context, _ *agentlib.Markdown) (bool,
 }
 
 // Run executes the planning pipeline: read frontmatter, close the task when
-// its ref is already contained in the released tag, fetch CHANGELOG,
-// validate, classify bump (spec 001/063), resolve changelogRewrite (spec 059),
-// optionally rewrite (spec 058), publish ## Plan.
+// its ref is already contained in the released tag, resolve .maintainer.yaml,
+// fetch CHANGELOG. When the config marker is "from-commits" and the changelog
+// has no hand-written unreleased heading, planFromCommits builds the section
+// from the compare range (spec 008). Otherwise the hand-written path
+// validates, classifies bump (spec 001/063), resolves changelogRewrite
+// (spec 059), optionally rewrites (spec 058), and publishes ## Plan.
 func (s *planningStep) Run(ctx context.Context, md *agentlib.Markdown) (*agentlib.Result, error) {
 	missingField, currentVersion, repo, _, ref := s.readRequired(md)
 	if missingField != "" {
@@ -184,6 +192,17 @@ func (s *planningStep) Run(ctx context.Context, md *agentlib.Markdown) (*agentli
 		return r, nil
 	}
 
+	// The changelog marker must be read before the changelog is validated:
+	// an opted-in "from-commits" repo has no ## Unreleased heading to
+	// validate (spec 008).
+	cfg, configWarning, err := s.resolveMaintainerConfig(ctx, owner, name, ref)
+	if err != nil {
+		// Fail-closed: .maintainer.yaml is malformed OR contains a
+		// non-boolean release.changelogRewrite. Write a ## Plan(failed)
+		// block, set the controller to human_review, do NOT advance.
+		return s.failInvalidConfig(ctx, md, currentVersion, "release.changelogRewrite", err)
+	}
+
 	changelogBytes, err := s.fetcher.Fetch(ctx, owner, name, ref)
 	if err != nil {
 		glog.V(2).Infof("planning: fetch CHANGELOG.md failed: %v", err)
@@ -194,6 +213,38 @@ func (s *planningStep) Run(ctx context.Context, md *agentlib.Markdown) (*agentli
 	}
 	glog.V(2).
 		Infof("planning: fetched CHANGELOG.md owner=%s name=%s ref=%s bytes=%d", owner, name, ref, len(changelogBytes))
+
+	// Merge tag-fetch and config-fetch warnings so both are grep-able
+	// on the plan block. Join with "; " when both non-empty; use whichever
+	// is non-empty when only one is; empty when neither.
+	fetchWarning := joinWarnings(configWarning, tagWarning)
+
+	// spec 008: a repo opted into "from-commits" with no hand-written
+	// unreleased heading builds the section from the commit range. A marker
+	// plus an existing ## Unreleased heading stays on the hand-written path.
+	if cfg.Changelog == changelogFromCommits && !changelog.HasUnreleasedSection(changelogBytes) {
+		return s.planFromCommits(
+			ctx, md, owner, name, ref, effectiveVersion, changelogBytes, cfg, fetchWarning,
+		)
+	}
+
+	return s.planFromUnreleased(
+		ctx, md, owner, name, ref, effectiveVersion, currentVersion,
+		changelogBytes, cfg, cachedBump, cachedReasoning, fetchWarning,
+	)
+}
+
+// planFromUnreleased runs the hand-written ## Unreleased path: validate the
+// section, extract bullets/body, and classify the bump. Extracted from Run to
+// stay within the funlen budget; behaviour is unchanged.
+func (s *planningStep) planFromUnreleased(
+	ctx context.Context,
+	md *agentlib.Markdown,
+	owner, name, ref, effectiveVersion, currentVersion string,
+	changelogBytes []byte,
+	cfg maintainerconfig.Config,
+	cachedBump, cachedReasoning, fetchWarning string,
+) (*agentlib.Result, error) {
 	valid, reason, _ := changelog.ValidateUnreleased(changelogBytes)
 	if !valid {
 		return s.handleValidationFailure(
@@ -210,24 +261,6 @@ func (s *planningStep) Run(ctx context.Context, md *agentlib.Markdown) (*agentli
 			Message: "extract unreleased body: " + err.Error(),
 		}, nil
 	}
-	changelogRewrite, allowMajorBump, configWarning, err := s.resolveMaintainerConfig(
-		ctx,
-		owner,
-		name,
-		ref,
-	)
-	if err != nil {
-		// Fail-closed: .maintainer.yaml is malformed OR contains a
-		// non-boolean release.changelogRewrite. Write a ## Plan(failed)
-		// block, set the controller to human_review, do NOT advance.
-		return s.failInvalidConfig(ctx, md, currentVersion, "release.changelogRewrite", err)
-	}
-
-	// Merge tag-fetch and config-fetch warnings so both are grep-able
-	// on the plan block. Join with "; " when both non-empty; use whichever
-	// is non-empty when only one is; empty when neither.
-	fetchWarning := joinWarnings(configWarning, tagWarning)
-
 	return s.runClassification(
 		ctx,
 		md,
@@ -235,12 +268,169 @@ func (s *planningStep) Run(ctx context.Context, md *agentlib.Markdown) (*agentli
 		bullets,
 		prefixStyle,
 		originalBody,
-		changelogRewrite,
-		allowMajorBump,
+		cfg.Release.ChangelogRewrite,
+		cfg.Release.AllowMajorBump,
 		cachedBump,
 		cachedReasoning,
 		fetchWarning,
 	)
+}
+
+// compareRange fetches the compare range between the current version (base)
+// and the task ref (head), fails closed on a compare error or a missing
+// base_commit, computes the full from/to SHAs, and appends a truncation
+// warning when GitHub returned fewer commits than total_commits. A non-nil
+// result means planning must stop.
+func (s *planningStep) compareRange(
+	ctx context.Context,
+	owner, name, ref, currentVersion, fetchWarning string,
+) (githubtags.CompareResult, string, string, string, *agentlib.Result) {
+	cmp, err := s.tagsFetcher.CompareCommits(ctx, owner, name, currentVersion, ref)
+	if err != nil {
+		glog.Warningf("planning: compare commits %s...%s failed: %v", currentVersion, ref, err)
+		return cmp, "", "", fetchWarning, &agentlib.Result{
+			Status:  agentlib.AgentStatusFailed,
+			Message: fmt.Sprintf("compare commits %s...%s: %v", currentVersion, ref, err),
+		}
+	}
+	if cmp.BaseCommitSHA == "" {
+		return cmp, "", "", fetchWarning, &agentlib.Result{
+			Status:  agentlib.AgentStatusFailed,
+			Message: "compare commits: missing base_commit SHA for " + currentVersion,
+		}
+	}
+
+	from := cmp.BaseCommitSHA
+	to := from
+	if len(cmp.Commits) > 0 {
+		// The compare list is oldest-first, so the last element is the head.
+		to = cmp.Commits[len(cmp.Commits)-1].SHA
+	}
+
+	if cmp.TotalCommits > len(cmp.Commits) {
+		fetchWarning = joinWarnings(fetchWarning, fmt.Sprintf(
+			"compare range truncated: total_commits=%d returned_commits=%d",
+			cmp.TotalCommits, len(cmp.Commits),
+		))
+		glog.Warningf(
+			"planning: compare range truncated %s...%s: total_commits=%d returned_commits=%d",
+			currentVersion, ref, cmp.TotalCommits, len(cmp.Commits),
+		)
+	}
+	return cmp, from, to, fetchWarning, nil
+}
+
+// planFromCommits builds the release section from the GitHub compare range
+// between the effective current version (base) and the task ref (head)
+// (spec 008). It is deterministic: no LLM call, no rewrite. A compare
+// failure or a missing base_commit fails closed; zero admitted commits close
+// the task as nothing_to_release with bump "none" (never passed to
+// semver.BumpVersion). A truncated range is surfaced as a warning.
+func (s *planningStep) planFromCommits(
+	ctx context.Context,
+	md *agentlib.Markdown,
+	owner, name, ref, currentVersion string,
+	changelogBytes []byte,
+	cfg maintainerconfig.Config,
+	fetchWarning string,
+) (*agentlib.Result, error) {
+	cmp, from, to, fetchWarning, failed := s.compareRange(
+		ctx, owner, name, ref, currentVersion, fetchWarning,
+	)
+	if failed != nil {
+		return failed, nil
+	}
+
+	section := githubcommits.Build(cmp.Commits)
+	if len(section.Entries) == 0 {
+		return s.writeNothingToRelease(ctx, md, PlanOutput{
+			Outcome:        PlanOutcomeNothingToRelease,
+			Bump:           "none",
+			CurrentVersion: currentVersion,
+			Reason: fmt.Sprintf(
+				"nothing to release: no releasable commits in range %s...%s", from, to,
+			),
+			Bullets:    section.Bullets,
+			Dropped:    section.Dropped,
+			FromCommit: from,
+			ToCommit:   to,
+		})
+	}
+
+	bump := githubcommits.ClassifyBump(section.Entries)
+	majorAllowed := cfg.Release.AllowMajorBump || s.allowMajor
+	if bump == "major" && !majorAllowed {
+		return s.escalate(ctx, md, escalation{
+			reason: "breaking change requires release.allowMajorBump: true " +
+				"(or --allow-major) to cut a major release",
+			preconditionFailed: PreconditionMajorBumpNotAllowed,
+			currentVersion:     currentVersion,
+		})
+	}
+
+	nextNumeric, err := semver.BumpVersion(ctx, currentVersion, bump)
+	if err != nil {
+		glog.V(2).Infof("planning: bump version failed: %v", err)
+		return s.escalate(ctx, md, escalation{
+			reason:             err.Error(),
+			preconditionFailed: PreconditionBadCurrentVersion,
+			currentVersion:     currentVersion,
+		})
+	}
+
+	return s.publishFromCommitsPlan(
+		ctx,
+		md,
+		changelogBytes,
+		cfg,
+		fetchWarning,
+		from,
+		to,
+		section,
+		currentVersion,
+		nextNumeric,
+		bump,
+	)
+}
+
+// publishFromCommitsPlan assembles and writes the ready ## Plan section for
+// the from-commits path. Extracted from planFromCommits to stay within the
+// funlen/gocognit budget. Reasoning, OriginalUnreleased, RewriteNeeded and
+// RewrittenUnreleased stay at their zero values: this path is deterministic.
+func (s *planningStep) publishFromCommitsPlan(
+	ctx context.Context,
+	md *agentlib.Markdown,
+	changelogBytes []byte,
+	cfg maintainerconfig.Config,
+	fetchWarning, from, to string,
+	section githubcommits.Section,
+	currentVersion, nextNumeric, bump string,
+) (*agentlib.Result, error) {
+	prefixStyle := changelog.InferHeaderPrefixStyle(changelogBytes)
+	crValue := cfg.Release.ChangelogRewrite
+	output := PlanOutput{
+		Outcome:            PlanOutcomeReady,
+		Bump:               bump,
+		CurrentVersion:     currentVersion,
+		NextVersion:        nextNumeric,
+		NextVersionHeader:  "## " + prefixStyle + nextNumeric,
+		HeaderPrefixStyle:  prefixStyle,
+		Bullets:            section.Bullets,
+		FromCommit:         from,
+		ToCommit:           to,
+		Dropped:            section.Dropped,
+		ChangelogRewrite:   &crValue,
+		ConfigFetchWarning: fetchWarning,
+	}
+	planSection, err := agentlib.MarshalSectionTyped(ctx, "## Plan", output)
+	if err != nil {
+		return nil, errors.Wrap(ctx, err, "marshal ## Plan section (from-commits)")
+	}
+	md.ReplaceSection(planSection)
+	return &agentlib.Result{
+		Status:    agentlib.AgentStatusDone,
+		NextPhase: string(domain.TaskPhaseExecution),
+	}, nil
 }
 
 // joinWarnings merges two non-fatal warning strings. Returns the non-empty
@@ -283,15 +473,15 @@ func (s *planningStep) readCachedBump(
 }
 
 // resolveMaintainerConfig fetches .maintainer.yaml at the ref's tip and
-// returns the parsed release.changelogRewrite (spec 059) and
-// release.allowMajorBump (spec 060) flag values, with these semantics
-// (per spec 059 § Desired Behavior and § Failure Modes, and spec 060
-// § Desired Behavior):
+// returns the parsed config, whose release.changelogRewrite (spec 059),
+// release.allowMajorBump (spec 060), and top-level changelog marker
+// (spec 008) the caller reads, with these semantics (per spec 059
+// § Desired Behavior and § Failure Modes, and spec 060 § Desired Behavior):
 //
-//   - File absent (ErrFileNotFound)        → (false, false, "", nil)  // default, no warning
-//   - File present, malformed YAML         → (false, false, "", wrappedErr) // fail-closed; caller maps to human_review
-//   - File present, non-boolean value      → (false, false, "", wrappedErr) // fail-closed; same
-//   - Any other fetch error (5xx, network) → (false, false, "<warning>", nil)  // treated as default; warning surfaced on plan
+//   - File absent (ErrFileNotFound)        → (Config{}, "", nil)  // default, no warning
+//   - File present, malformed YAML         → (Config{}, "", wrappedErr) // fail-closed; caller maps to human_review
+//   - File present, non-boolean value      → (Config{}, "", wrappedErr) // fail-closed; same
+//   - Any other fetch error (5xx, network) → (Config{}, "<warning>", nil)  // treated as default; warning surfaced on plan
 //
 // The "any other fetch error → default" rule is the spec's Failure Modes
 // "Repo has no .maintainer.yaml" + spec § Desired Behavior 6: missing-yaml
@@ -314,7 +504,7 @@ func (s *planningStep) readCachedBump(
 func (s *planningStep) resolveMaintainerConfig(
 	ctx context.Context,
 	owner, name, ref string,
-) (changelogRewrite bool, allowMajorBump bool, fetchWarning string, err error) {
+) (cfg maintainerconfig.Config, fetchWarning string, err error) {
 	bytes, err := s.maintainerConfig.Fetch(ctx, owner, name, ref)
 	if err != nil {
 		if stderrors.Is(err, maintainerconfig.ErrFileNotFound) {
@@ -322,24 +512,24 @@ func (s *planningStep) resolveMaintainerConfig(
 				"planning: .maintainer.yaml absent at ref=%s — using default changelogRewrite=false, allowMajorBump=false",
 				ref,
 			)
-			return false, false, "", nil
+			return maintainerconfig.Config{}, "", nil
 		}
-		// Transport / non-404 error: log and default to false. NOT a
+		// Transport / non-404 error: log and default to zero-value. NOT a
 		// fail-closed condition (see spec 059 § Failure Modes).
 		glog.Warningf("planning: .maintainer.yaml fetch failed (treated as default): %v", err)
-		return false, false, fmt.Sprintf(
+		return maintainerconfig.Config{}, fmt.Sprintf(
 			".maintainer.yaml fetch failed (treated as default changelogRewrite=false, allowMajorBump=false): %s",
 			err.Error(),
 		), nil
 	}
-	cfg, err := maintainerconfig.Parse(ctx, bytes)
+	cfg, err = maintainerconfig.Parse(ctx, bytes)
 	if err != nil {
 		// YAML parse error or non-boolean value: fail-closed. Surface the
 		// original error so the caller can include it in the human_review
 		// task-page block.
-		return false, false, "", errors.Wrapf(ctx, err, "parse .maintainer.yaml")
+		return maintainerconfig.Config{}, "", errors.Wrapf(ctx, err, "parse .maintainer.yaml")
 	}
-	return cfg.Release.ChangelogRewrite, cfg.Release.AllowMajorBump, "", nil
+	return cfg, "", nil
 }
 
 // resolveCurrentVersion returns the effective current_version to bump from,
@@ -881,11 +1071,22 @@ func (s *planningStep) publishNothingToRelease(
 	md *agentlib.Markdown,
 	tag, tagCommit, reason string,
 ) (*agentlib.Result, error) {
-	output := PlanOutput{
+	glog.V(2).Infof("planning: nothing to release — tag=%s commit=%s", tag, tagCommit)
+	return s.writeNothingToRelease(ctx, md, PlanOutput{
 		Outcome:        PlanOutcomeNothingToRelease,
 		Reason:         reason,
 		CurrentVersion: tag,
-	}
+	})
+}
+
+// writeNothingToRelease is the single marshal/frontmatter site for the
+// terminal nothing_to_release disposition shared by the containment guard,
+// the P1 equality path and the from-commits zero-commit path (spec 008).
+func (s *planningStep) writeNothingToRelease(
+	ctx context.Context,
+	md *agentlib.Markdown,
+	output PlanOutput,
+) (*agentlib.Result, error) {
 	section, err := agentlib.MarshalSectionTyped(ctx, "## Plan", output)
 	if err != nil {
 		return nil, errors.Wrap(ctx, err, "marshal ## Plan section (nothing_to_release)")
@@ -893,11 +1094,12 @@ func (s *planningStep) publishNothingToRelease(
 	md.ReplaceSection(section)
 	md.Frontmatter["status"] = "completed"
 	md.Frontmatter["phase"] = "done"
-	glog.V(2).Infof("planning: nothing to release — tag=%s commit=%s", tag, tagCommit)
+	glog.V(2).
+		Infof("planning: nothing to release — current=%s reason=%s", output.CurrentVersion, output.Reason)
 	return &agentlib.Result{
 		Status:    agentlib.AgentStatusDone,
 		NextPhase: "done",
-		Message:   reason,
+		Message:   output.Reason,
 	}, nil
 }
 

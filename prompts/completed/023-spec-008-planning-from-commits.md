@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [008-feat-changelog-from-commits]
+summary: 'Verified and completed the from-commits planning path: HasUnreleasedSection, marker-first config read, planFromCommits with fail-closed compare, zero-commit nothing_to_release, major guard, truncation warning, and all 10 tests pass'
+execution_id: github-releaser-agent-changelog-commits-exec-023-spec-008-planning-from-commits
+dark-factory-version: v0.201.3
 created: "2026-12-13T14:15:00Z"
 queued: "2026-12-13T17:41:49Z"
+started: "2026-12-13T20:22:39Z"
+completed: "2026-12-13T20:23:38Z"
 branch: dark-factory/feat-changelog-from-commits
 ---
 
@@ -284,6 +289,8 @@ Every existing test in `pkg/steps_planning_test.go` must still pass unchanged. T
 
 <verification>
 Run from the repo root:
+
+Do **not** run `make precommit`: Trivy cannot reach ghcr.io from this container, so it hangs and then exits non-zero. Run only the network-free chain below.
 
 ```
 make test

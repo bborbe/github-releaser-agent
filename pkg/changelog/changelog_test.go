@@ -516,3 +516,22 @@ var _ = DescribeTable("lenient unreleased-section detection (spec 065)",
 		content: []byte("## WIP\n\n- feat: x\n\n## v1.2.8\n"),
 	}),
 )
+
+var _ = Describe("HasUnreleasedSection", func() {
+	DescribeTable("HasUnreleasedSection",
+		func(content []byte, want bool) {
+			Expect(changelog.HasUnreleasedSection(content)).To(Equal(want))
+		},
+		Entry("## Unreleased is an unreleased section",
+			[]byte("# Changelog\n\n## Unreleased\n\n- feat: x\n"), true),
+		Entry("## WIP is an unreleased section",
+			[]byte("# Changelog\n\n## WIP\n\n- feat: x\n"), true),
+		Entry("preamble plus only a version heading has none",
+			[]byte("# Changelog\n\nAll notable changes.\n\n## v1.0.0\n\n- old\n"), false),
+		Entry("unprefixed version heading has none",
+			[]byte("# Changelog\n\n## 1.0.0\n\n- old\n"), false),
+		Entry("empty content has none", []byte{}, false),
+		Entry("preamble-only file has none",
+			[]byte("# Changelog\n\nAll notable changes.\n"), false),
+	)
+})

@@ -1,7 +1,8 @@
 ---
-spec: ["007-bug-ai-review-infra-error-vs-content-failure"]
 status: draft
+spec: [007-bug-ai-review-infra-error-vs-content-failure]
 created: "2026-12-13T19:50:00Z"
+branch: dark-factory/bug-ai-review-infra-error-vs-content-failure
 ---
 
 <summary>

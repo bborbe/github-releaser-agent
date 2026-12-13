@@ -486,7 +486,7 @@ var _ = Describe("steps_planning", func() {
 						withNoRemoteTags(),
 						false, // spec 060
 					)
-					// maintainerConfigFetcher mock returns nil/nil by default — never reached on P1 escalation.
+					// maintainerConfigFetcher mock returns nil/nil by default — it is now fetched before CHANGELOG validation, and Parse(empty) yields the zero-value config, so the P1 escalation is unchanged.
 
 					taskMD := "---\nstatus: in_progress\nphase: planning\nassignee: github-releaser-agent\ntask_type: github-release\nrepo: bborbe/maintainer\nclone_url: https://github.com/bborbe/maintainer.git\nref: master\ncurrent_version: v1.2.6\ntask_identifier: gh-release-bborbe-maintainer-master-001\n---\n\n# release task\n"
 
@@ -2792,7 +2792,7 @@ task_identifier: gh-release-bborbe-maintainer-master-spec048
 					withNoRemoteTags(),
 					false, // spec 060
 				)
-				// maintainerConfigFetcher mock returns nil/nil by default — never reached on P1 escalation.
+				// maintainerConfigFetcher returns nil/nil by default; the config fetch now runs before validation, so this mock is exercised but yields a default config.
 				agent := agentlib.NewAgent(agentlib.NewPhase(domain.TaskPhasePlanning, step))
 
 				// Use the real FileResultDeliverer + passthrough generator —
@@ -3236,4 +3236,382 @@ var _ = Describe("steps_planning containment guard (spec 006)", func() {
 		Entry("absent behind_by is not proof",
 			githubtags.CompareResult{Status: "ahead", BehindBy: nil}, false),
 	)
+})
+
+var _ = Describe("steps_planning changelog from-commits (spec 008)", func() {
+	const baseSHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+	sha := func(c string) string { return strings.Repeat(c, 40) }
+
+	// The nine-commit graph, oldest-first: a chore, two plain commits, a PR
+	// bucket behind a merge, a skip-suppressed fix, and a breaking fix.
+	fromCommitsCommits := func() []githubtags.CompareCommit {
+		c1 := sha("1")
+		c2 := sha("2")
+		b1 := sha("3")
+		b2 := sha("4")
+		b3 := sha("8")
+		m := sha("5")
+		c5 := sha("9")
+		c3 := sha("6")
+		c4 := sha("7")
+		return []githubtags.CompareCommit{
+			{SHA: c1, Parents: []string{baseSHA}, Message: "chore: bump deps"},
+			{SHA: c2, Parents: []string{c1}, Message: "feat: add alpha"},
+			{SHA: b1, Parents: []string{c2}, Message: "feat(ui): add beta"},
+			{SHA: b2, Parents: []string{b1}, Message: "fix: correct gamma"},
+			{SHA: b3, Parents: []string{b2}, Message: "feat: add epsilon"},
+			{SHA: m, Parents: []string{c2, b3}, Message: "Merge pull request #12 from x/y"},
+			{SHA: c5, Parents: []string{m}, Message: "fix: skipped thing\n\nChangelog: skip"},
+			{SHA: c3, Parents: []string{c5}, Message: "fix!: breaking delta"},
+			{SHA: c4, Parents: []string{c3}, Message: "perf: speed up"},
+		}
+	}
+
+	fromCommitsConfig := func(allowMajor bool) *mocks.MaintainerConfigFetcher {
+		m := &mocks.MaintainerConfigFetcher{}
+		val := "false"
+		if allowMajor {
+			val = "true"
+		}
+		m.FetchReturns(
+			[]byte("changelog: from-commits\nrelease:\n  allowMajorBump: "+val+"\n"),
+			nil,
+		)
+		return m
+	}
+
+	noUnreleasedChangelog := []byte("# Changelog\n\nAll notable changes.\n\n## v1.7.7\n\n- old\n")
+
+	taskMD := "---\nstatus: in_progress\nphase: planning\nassignee: github-releaser-agent\n" +
+		"task_type: github-release\nrepo: bborbe/some-repo\n" +
+		"clone_url: https://github.com/bborbe/some-repo.git\nref: master\n" +
+		"current_version: v1.7.7\ntask_identifier: gh-release-bborbe-some-repo-spec008\n" +
+		"---\n\n# release task\n"
+
+	It("builds bullets, bump, and range from the compare payload", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(noUnreleasedChangelog, nil)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+		tagsFetcher.CompareCommitsReturns(githubtags.CompareResult{
+			Status: "ahead", BehindBy: intPtr(0), TotalCommits: 9,
+			BaseCommitSHA: baseSHA, Commits: fromCommitsCommits(),
+		}, nil)
+
+		step := pkg.NewPlanningStep(
+			fakeRunner, fakeFetcher, fromCommitsConfig(true), tagsFetcher, false,
+		)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		result, err := step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Status).To(Equal(agentlib.AgentStatusDone))
+		Expect(result.NextPhase).To(Equal("execution"))
+
+		plan, err := agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Outcome).To(Equal(pkg.PlanOutcomeReady))
+		Expect(plan.Bump).To(Equal("major"))
+		Expect(plan.NextVersion).To(Equal("2.0.0"))
+		Expect(plan.NextVersionHeader).To(Equal("## v2.0.0"))
+		Expect(plan.HeaderPrefixStyle).To(Equal("v"))
+		Expect(plan.Bullets).To(Equal([]string{
+			"**perf** — 7777777 speed up",
+			"**fix** — 6666666 breaking delta",
+			"**feat** — 3333333 add beta, 8888888 add epsilon",
+			"**fix** — 4444444 correct gamma",
+			"**feat** — 2222222 add alpha",
+		}))
+		Expect(plan.Dropped).To(Equal([]string{"1111111 chore: bump deps"}))
+		for _, bullet := range plan.Bullets {
+			Expect(bullet).NotTo(ContainSubstring("chore"))
+			Expect(bullet).NotTo(ContainSubstring("skipped thing"))
+			Expect(bullet).NotTo(ContainSubstring("Merge pull request"))
+		}
+		Expect(plan.FromCommit).To(Equal(baseSHA))
+		Expect(plan.ToCommit).To(Equal(sha("7")))
+		Expect(plan.FromCommit).To(HaveLen(40))
+		Expect(plan.ToCommit).To(HaveLen(40))
+		Expect(plan.Reasoning).To(BeEmpty())
+		Expect(fakeRunner.RunCallCount()).To(Equal(0))
+
+		Expect(tagsFetcher.CompareCommitsCallCount()).To(Equal(1))
+		_, _, _, base, head := tagsFetcher.CompareCommitsArgsForCall(0)
+		Expect(base).To(Equal("v1.7.7"))
+		Expect(head).To(Equal("master"))
+	})
+
+	It("marker absent makes no compare and uses the hand-written path", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(
+			[]byte("## Unreleased\n\n- feat: add foo\n\n## v1.7.7\n\n- old\n"), nil,
+		)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		fakeRunner.RunReturns(&claudelib.ClaudeResult{
+			Result: `{"bump":"minor","reasoning":"stub"}`,
+		}, nil)
+		cfg := &mocks.MaintainerConfigFetcher{}
+		cfg.FetchReturns([]byte("release:\n  autoRelease: true\n"), nil)
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+
+		step := pkg.NewPlanningStep(fakeRunner, fakeFetcher, cfg, tagsFetcher, false)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		_, err = step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+
+		plan, err := agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Outcome).To(Equal(pkg.PlanOutcomeReady))
+		Expect(plan.FromCommit).To(BeEmpty())
+		Expect(fakeRunner.RunCallCount()).To(Equal(1))
+		Expect(tagsFetcher.CompareCommitsCallCount()).To(Equal(0))
+	})
+
+	It("hand-written marker makes no compare and uses the hand-written path", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(
+			[]byte("## Unreleased\n\n- feat: add foo\n\n## v1.7.7\n\n- old\n"), nil,
+		)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		fakeRunner.RunReturns(&claudelib.ClaudeResult{
+			Result: `{"bump":"minor","reasoning":"stub"}`,
+		}, nil)
+		cfg := &mocks.MaintainerConfigFetcher{}
+		cfg.FetchReturns([]byte("changelog: hand-written\n"), nil)
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+
+		step := pkg.NewPlanningStep(fakeRunner, fakeFetcher, cfg, tagsFetcher, false)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		_, err = step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+
+		plan, err := agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Outcome).To(Equal(pkg.PlanOutcomeReady))
+		Expect(plan.FromCommit).To(BeEmpty())
+		Expect(fakeRunner.RunCallCount()).To(Equal(1))
+		Expect(tagsFetcher.CompareCommitsCallCount()).To(Equal(0))
+	})
+
+	It("marker plus an existing Unreleased heading makes no compare", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(
+			[]byte("## Unreleased\n\n- feat: add foo\n\n## v1.7.7\n\n- old\n"), nil,
+		)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		fakeRunner.RunReturns(&claudelib.ClaudeResult{
+			Result: `{"bump":"minor","reasoning":"stub"}`,
+		}, nil)
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+
+		step := pkg.NewPlanningStep(
+			fakeRunner, fakeFetcher, fromCommitsConfig(true), tagsFetcher, false,
+		)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		_, err = step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+
+		plan, err := agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Outcome).To(Equal(pkg.PlanOutcomeReady))
+		Expect(plan.FromCommit).To(BeEmpty())
+		Expect(fakeRunner.RunCallCount()).To(Equal(1))
+		Expect(tagsFetcher.CompareCommitsCallCount()).To(Equal(0))
+	})
+
+	It("zero admitted commits closes as nothing_to_release with bump none", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(noUnreleasedChangelog, nil)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+		tagsFetcher.CompareCommitsReturns(githubtags.CompareResult{
+			Status: "ahead", BehindBy: intPtr(0), TotalCommits: 1,
+			BaseCommitSHA: baseSHA,
+			Commits: []githubtags.CompareCommit{
+				{SHA: sha("1"), Parents: []string{baseSHA}, Message: "chore: bump deps"},
+			},
+		}, nil)
+
+		step := pkg.NewPlanningStep(
+			fakeRunner, fakeFetcher, fromCommitsConfig(true), tagsFetcher, false,
+		)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		result, err := step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Status).To(Equal(agentlib.AgentStatusDone))
+		Expect(result.NextPhase).To(Equal("done"))
+
+		plan, err := agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Outcome).To(Equal(pkg.PlanOutcomeNothingToRelease))
+		Expect(plan.Bump).To(Equal("none"))
+		Expect(plan.Bullets).To(BeEmpty())
+		Expect(plan.Dropped).To(Equal([]string{"1111111 chore: bump deps"}))
+		Expect(plan.FromCommit).To(Equal(baseSHA))
+		Expect(plan.ToCommit).To(Equal(sha("1")))
+		Expect(md.Frontmatter["status"]).To(Equal("completed"))
+		Expect(md.Frontmatter["phase"]).To(Equal("done"))
+		Expect(fakeRunner.RunCallCount()).To(Equal(0))
+	})
+
+	It("a breaking commit without allowMajorBump fails closed", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(noUnreleasedChangelog, nil)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+		tagsFetcher.CompareCommitsReturns(githubtags.CompareResult{
+			Status: "ahead", BehindBy: intPtr(0), TotalCommits: 9,
+			BaseCommitSHA: baseSHA, Commits: fromCommitsCommits(),
+		}, nil)
+
+		step := pkg.NewPlanningStep(
+			fakeRunner, fakeFetcher, fromCommitsConfig(false), tagsFetcher, false,
+		)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		result, err := step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Status).To(Equal(agentlib.AgentStatusNeedsInput))
+		Expect(md.Frontmatter["assignee"]).To(Equal(""))
+		Expect(md.Frontmatter["previous_assignee"]).To(Equal("github-releaser-agent"))
+
+		plan, err := agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Outcome).To(Equal(pkg.PlanOutcomeNeedsInput))
+		Expect(plan.PreconditionFailed).To(Equal(pkg.PreconditionMajorBumpNotAllowed))
+		Expect(plan.Reason).To(ContainSubstring("allowMajorBump"))
+		Expect(fakeRunner.RunCallCount()).To(Equal(0))
+	})
+
+	It("a compare failure is fail-closed and never plans a release", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(noUnreleasedChangelog, nil)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+		tagsFetcher.CompareCommitsReturns(
+			githubtags.CompareResult{}, stderrors.New("compare commits: status 404"),
+		)
+
+		step := pkg.NewPlanningStep(
+			fakeRunner, fakeFetcher, fromCommitsConfig(true), tagsFetcher, false,
+		)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		result, err := step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Status).To(Equal(agentlib.AgentStatusFailed))
+		Expect(result.Message).To(ContainSubstring("v1.7.7"))
+		Expect(result.Message).To(ContainSubstring("master"))
+
+		_, err = agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).To(HaveOccurred())
+		Expect(fakeRunner.RunCallCount()).To(Equal(0))
+	})
+
+	It("a missing base_commit is fail-closed", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(noUnreleasedChangelog, nil)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+		tagsFetcher.CompareCommitsReturns(githubtags.CompareResult{
+			Status: "ahead", BehindBy: intPtr(0), TotalCommits: 9,
+			BaseCommitSHA: "", Commits: fromCommitsCommits(),
+		}, nil)
+
+		step := pkg.NewPlanningStep(
+			fakeRunner, fakeFetcher, fromCommitsConfig(true), tagsFetcher, false,
+		)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		result, err := step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.Status).To(Equal(agentlib.AgentStatusFailed))
+		Expect(result.Message).To(ContainSubstring("base_commit"))
+	})
+
+	It("a truncated range is surfaced as a warning", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(noUnreleasedChangelog, nil)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+		tagsFetcher.CompareCommitsReturns(githubtags.CompareResult{
+			Status: "ahead", BehindBy: intPtr(0), TotalCommits: 300,
+			BaseCommitSHA: baseSHA,
+			Commits: []githubtags.CompareCommit{
+				{SHA: sha("2"), Parents: []string{baseSHA}, Message: "feat: add alpha"},
+				{SHA: sha("7"), Parents: []string{sha("2")}, Message: "perf: speed up"},
+			},
+		}, nil)
+
+		step := pkg.NewPlanningStep(
+			fakeRunner, fakeFetcher, fromCommitsConfig(true), tagsFetcher, false,
+		)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		_, err = step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+
+		plan, err := agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.Outcome).To(Equal(pkg.PlanOutcomeReady))
+		Expect(plan.ConfigFetchWarning).To(ContainSubstring("truncated"))
+		Expect(plan.ConfigFetchWarning).To(ContainSubstring("300"))
+		Expect(plan.ConfigFetchWarning).To(ContainSubstring("2"))
+	})
+
+	It("carries the resolved changelogRewrite value without running the rewrite LLM", func() {
+		fakeFetcher := &mocks.Fetcher{}
+		fakeFetcher.FetchReturns(noUnreleasedChangelog, nil)
+		fakeRunner := &mocks.ClaudeRunnerMock{}
+		cfg := &mocks.MaintainerConfigFetcher{}
+		cfg.FetchReturns(
+			[]byte("changelog: from-commits\nrelease:\n  changelogRewrite: true\n"), nil,
+		)
+		tagsFetcher := &mocks.TagsFetcher{}
+		tagsFetcher.LatestSemverTagReturns("v1.7.7", nil)
+		tagsFetcher.CompareCommitsReturns(githubtags.CompareResult{
+			Status: "ahead", BehindBy: intPtr(0), TotalCommits: 2,
+			BaseCommitSHA: baseSHA,
+			Commits: []githubtags.CompareCommit{
+				{SHA: sha("2"), Parents: []string{baseSHA}, Message: "feat: add alpha"},
+				{SHA: sha("7"), Parents: []string{sha("2")}, Message: "perf: speed up"},
+			},
+		}, nil)
+
+		step := pkg.NewPlanningStep(fakeRunner, fakeFetcher, cfg, tagsFetcher, false)
+		md, err := agentlib.ParseMarkdown(context.Background(), taskMD)
+		Expect(err).NotTo(HaveOccurred())
+
+		_, err = step.Run(context.Background(), md)
+		Expect(err).NotTo(HaveOccurred())
+
+		plan, err := agentlib.ExtractSection[pkg.PlanOutput](context.Background(), md, "## Plan")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(plan.ChangelogRewrite).NotTo(BeNil())
+		Expect(*plan.ChangelogRewrite).To(BeTrue())
+		Expect(fakeRunner.RunCallCount()).To(Equal(0))
+	})
 })
