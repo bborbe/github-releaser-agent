@@ -42,15 +42,18 @@ func isVersionHeader(headingText string) bool {
 	return versionHeaderRe.MatchString(headingText)
 }
 
-// HasUnreleasedSection reports whether content contains a "## " heading that
-// is not a version header, using the same lenient rule as
-// ExtractUnreleasedBullets (so ## Unreleased, ## WIP and ## Next all count).
+// HasUnreleasedSection reports whether content contains an "## Unreleased"
+// heading (case-insensitive). It deliberately does NOT use the lenient
+// "any non-version heading" rule that ExtractUnreleasedBullets applies: this
+// answers "does this repo still hand-write its section?", and a trailing
+// "## License" or "## Contributing" heading would otherwise answer yes and
+// silently push an opted-in repo back onto the hand-written path.
 // An empty file has none.
 func HasUnreleasedSection(content []byte) bool {
 	scanner := bufio.NewScanner(bytes.NewReader(content))
 	for scanner.Scan() {
 		line := scanner.Text()
-		if isHeading(line) && !isVersionHeader(parseHeading(line)) {
+		if isHeading(line) && strings.EqualFold(parseHeading(line), "Unreleased") {
 			return true
 		}
 	}
@@ -461,7 +464,11 @@ func InsertVersionSection(
 	scanner := bufio.NewScanner(bytes.NewReader(content))
 	for scanner.Scan() {
 		line := scanner.Text()
-		if !inserted && isHeading(line) && isVersionHeader(parseHeading(line)) {
+		if !inserted && isHeading(line) {
+			// The first H2 after the preamble starts the sections — either a
+			// version heading or another section (## Contributing, ## License).
+			// Inserting here keeps the order docs/dod.md requires; appending at
+			// EOF would place the version section below those headings.
 			ensureBlankLine(&out)
 			out.WriteString(block.String())
 			inserted = true

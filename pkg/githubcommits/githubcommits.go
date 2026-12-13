@@ -162,6 +162,8 @@ func firstParentBuckets(
 	}
 
 	buckets := [][]string{}
+	merges := [][]string{}
+	directs := [][]string{}
 	walked := map[string]bool{}
 	current := commits[len(commits)-1].SHA
 	for !walked[current] {
@@ -172,9 +174,9 @@ func firstParentBuckets(
 		walked[current] = true
 
 		if len(c.Parents) >= 2 {
-			buckets = append(buckets, mergeMembers(c, bySHA, index))
+			merges = append(merges, mergeMembers(c, bySHA, index))
 		} else {
-			buckets = append(buckets, []string{current})
+			directs = append(directs, []string{current})
 		}
 
 		if len(c.Parents) == 0 {
@@ -182,6 +184,13 @@ func firstParentBuckets(
 		}
 		current = c.Parents[0]
 	}
+	// The reference emits every merge bucket first (newest-first), then the
+	// direct first-parent commits (newest-first). Interleaving them in walk
+	// order reads differently for any history with a direct commit between
+	// two merges, and the two implementations are meant to be interchangeable
+	// during migration.
+	buckets = append(buckets, merges...)
+	buckets = append(buckets, directs...)
 	return buckets
 }
 

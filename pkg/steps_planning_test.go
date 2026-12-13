@@ -3319,10 +3319,10 @@ var _ = Describe("steps_planning changelog from-commits (spec 008)", func() {
 		Expect(plan.NextVersionHeader).To(Equal("## v2.0.0"))
 		Expect(plan.HeaderPrefixStyle).To(Equal("v"))
 		Expect(plan.Bullets).To(Equal([]string{
-			"**perf** — 7777777 speed up",
-			"**fix** — 6666666 breaking delta",
 			"**feat** — 3333333 add beta, 8888888 add epsilon",
 			"**fix** — 4444444 correct gamma",
+			"**perf** — 7777777 speed up",
+			"**fix** — 6666666 breaking delta",
 			"**feat** — 2222222 add alpha",
 		}))
 		Expect(plan.Dropped).To(Equal([]string{"1111111 chore: bump deps"}))

@@ -140,10 +140,10 @@ var _ = Describe("Build", func() {
 		section := githubcommits.Build(graph())
 
 		Expect(section.Bullets).To(Equal([]string{
-			"**perf** — 7777777 speed up",
-			"**fix** — 6666666 breaking delta",
 			"**feat** — 3333333 add beta, 8888888 add epsilon",
 			"**fix** — 4444444 correct gamma",
+			"**perf** — 7777777 speed up",
+			"**fix** — 6666666 breaking delta",
 			"**feat** — 2222222 add alpha",
 		}))
 		Expect(section.Dropped).To(Equal([]string{"1111111 chore: bump deps"}))
