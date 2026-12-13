@@ -415,6 +415,86 @@ func ExtractSectionBody(
 	return out.String(), nil
 }
 
+// InsertVersionSection returns content with a new version section inserted
+// above the newest existing version heading (the first "## vX.Y.Z" or
+// "## X.Y.Z" line, since CHANGELOGs are newest-first). When no version
+// heading exists, the section is appended after the preamble (end of file).
+// header is the full heading, e.g. "## v2.0.0". bullets are unprefixed and
+// each is rendered with exactly one "- " prefix. Line endings are normalized
+// to '\n' and the result ends with exactly one newline. Returns a wrapped
+// error when bullets is empty.
+//
+// The inserted block is separated from the surrounding content by a blank
+// line, and the rendered section is:
+//
+//	## v2.0.0
+//
+//	- **feat** — abc1234 add x
+//	- **fix** — def5678 fix y
+//
+//	## v1.7.7
+//
+// The ctx parameter is used only for error wrapping consistency.
+// No IO, deterministic. Safe for concurrent use.
+func InsertVersionSection(
+	ctx context.Context,
+	content []byte,
+	header string,
+	bullets []string,
+) ([]byte, error) {
+	if len(bullets) == 0 {
+		return nil, bborbeerrors.New(ctx, "insert version section: no bullets")
+	}
+
+	var block bytes.Buffer
+	block.WriteString(header)
+	block.WriteString("\n\n")
+	for _, bullet := range bullets {
+		block.WriteString("- ")
+		block.WriteString(bullet)
+		block.WriteString("\n")
+	}
+	block.WriteString("\n")
+
+	var out bytes.Buffer
+	inserted := false
+	scanner := bufio.NewScanner(bytes.NewReader(content))
+	for scanner.Scan() {
+		line := scanner.Text()
+		if !inserted && isHeading(line) && isVersionHeader(parseHeading(line)) {
+			ensureBlankLine(&out)
+			out.WriteString(block.String())
+			inserted = true
+		}
+		out.WriteString(line)
+		out.WriteByte('\n')
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, bborbeerrors.Wrap(ctx, err, "scan CHANGELOG content")
+	}
+	if !inserted {
+		ensureBlankLine(&out)
+		out.WriteString(block.String())
+	}
+
+	return []byte(strings.TrimRight(out.String(), "\n") + "\n"), nil
+}
+
+// ensureBlankLine appends a newline to out when it does not already end with
+// a blank line, so a subsequently written section is separated from the
+// preceding content by exactly one blank line. An empty buffer needs no
+// separator.
+func ensureBlankLine(out *bytes.Buffer) {
+	b := out.Bytes()
+	if len(b) == 0 {
+		return
+	}
+	if len(b) >= 2 && b[len(b)-1] == '\n' && b[len(b)-2] == '\n' {
+		return
+	}
+	out.WriteByte('\n')
+}
+
 // ReplaceUnreleasedBody returns content with the body of the lenient-detected
 // unreleased section replaced by newBody. The lenient rule (spec 065) treats
 // the first "## " heading that is not a version header as the unreleased

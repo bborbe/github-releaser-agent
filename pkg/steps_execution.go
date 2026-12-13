@@ -285,34 +285,29 @@ func (s *executionStep) executeLocalRelease(
 		return "", "", result
 	}
 
-	// Optional body rewrite: only when planning flagged the body as
-	// non-conformant. Done in-memory BEFORE the header rename so the
-	// final commit is a single atomic "rewrite + rename" change.
-	rewritten := content
-	if plan.RewriteNeeded {
-		rewritten, err = changelog.ReplaceUnreleasedBody(
+	var rewritten []byte
+	if plan.FromCommit != "" {
+		// From-commits plan: there is no ## Unreleased to rename. Insert a
+		// new section; the plan's bullets are unprefixed (spec 008).
+		rewritten, err = changelog.InsertVersionSection(
 			ctx,
 			content,
-			plan.RewrittenUnreleased,
+			plan.NextVersionHeader,
+			plan.Bullets,
 		)
 		if err != nil {
-			result, _ := s.fail(ctx, md, git.ErrorCategoryUnreleasedNotFound,
-				errors.Wrap(ctx, err, "replace ## Unreleased body"),
+			result, _ := s.fail(ctx, md, git.ErrorCategoryUnknown,
+				errors.Wrap(ctx, err, "insert version section"),
 				taskID, tag, authedURL, ref)
 			return "", "", result
 		}
-	}
-
-	rewritten, err = changelog.RewriteUnreleasedHeader(
-		ctx,
-		rewritten,
-		plan.NextVersionHeader,
-	)
-	if err != nil {
-		result, _ := s.fail(ctx, md, git.ErrorCategoryUnreleasedNotFound,
-			errors.Wrap(ctx, err, "rewrite ## Unreleased"),
-			taskID, tag, authedURL, ref)
-		return "", "", result
+	} else {
+		rewritten, err = rewriteHandWrittenChangelog(ctx, content, plan)
+		if err != nil {
+			result, _ := s.fail(ctx, md, git.ErrorCategoryUnreleasedNotFound, err,
+				taskID, tag, authedURL, ref)
+			return "", "", result
+		}
 	}
 	if err := os.WriteFile(changelogPath, rewritten, 0o644); err != nil { // #nosec G306,G703 -- standard perms; workdir is os.TempDir-rooted
 		result, _ := s.fail(ctx, md, git.ErrorCategoryUnknown,
@@ -655,6 +650,41 @@ func (s *executionStep) postCheck(
 		sha,
 		verdict,
 	)
+}
+
+// rewriteHandWrittenChangelog applies the hand-written ## Unreleased path:
+// an optional body rewrite (only when planning flagged the body as
+// non-conformant), then a header rename to plan.NextVersionHeader. Both
+// changes are applied in memory so the final commit is a single atomic
+// "rewrite + rename" change. The returned error is already wrapped; the
+// caller maps it to error_category=unreleased_not_found.
+func rewriteHandWrittenChangelog(
+	ctx context.Context,
+	content []byte,
+	plan *PlanOutput,
+) ([]byte, error) {
+	rewritten := content
+	if plan.RewriteNeeded {
+		var err error
+		rewritten, err = changelog.ReplaceUnreleasedBody(
+			ctx,
+			content,
+			plan.RewrittenUnreleased,
+		)
+		if err != nil {
+			return nil, errors.Wrap(ctx, err, "replace ## Unreleased body")
+		}
+	}
+
+	rewritten, err := changelog.RewriteUnreleasedHeader(
+		ctx,
+		rewritten,
+		plan.NextVersionHeader,
+	)
+	if err != nil {
+		return nil, errors.Wrap(ctx, err, "rewrite ## Unreleased")
+	}
+	return rewritten, nil
 }
 
 // deriveUnprefixedVersion strips "## " prefix and "v" prefix from

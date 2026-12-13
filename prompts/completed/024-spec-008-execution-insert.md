@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [008-feat-changelog-from-commits]
+summary: Added changelog.InsertVersionSection and branched executeLocalRelease on plan.FromCommit to insert a new version section for from-commits plans, with unit and integration tests.
+execution_id: github-releaser-agent-changelog-commits-exec-024-spec-008-execution-insert
+dark-factory-version: v0.201.3
 created: "2026-12-13T14:20:00Z"
 queued: "2026-12-13T17:41:49Z"
+started: "2026-12-13T20:23:40Z"
+completed: "2026-12-13T20:26:26Z"
 branch: dark-factory/feat-changelog-from-commits
 ---
 
