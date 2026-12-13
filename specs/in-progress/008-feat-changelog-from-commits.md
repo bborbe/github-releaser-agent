@@ -17,7 +17,7 @@ generating: "2026-12-13T12:20:00Z"
 The reference script's two non-obvious rules are the ones a naive port drops:
 
 1. **Bucketing is per-PR, not per-commit.** Each merge commit on the first-parent line is one bucket, its entries being `M^1..M^2 --no-merges`; a non-merge commit directly on the first-parent line is its own bucket. A flat commit list produces one entry per commit and reads as noise.
-2. **The filter is a closed set.** `ENTRY_TYPES = ("feat", "fix", "perf", "revert")`; a `Changelog: skip` trailer suppresses an otherwise-eligible commit; the bump follows from the types present (`feat` → minor, everything else → patch).
+2. **The filter is a closed set.** `ENTRY_TYPES = ("feat", "fix", "perf", "revert")`; a `Changelog: skip` trailer suppresses an otherwise-eligible commit; a breaking `!` subject (`feat!:`, `fix(scope)!:`) forces a major bump, and otherwise `feat` → minor, everything else → patch.
 
 ## Goal
 
@@ -38,8 +38,8 @@ When the target repo declares `changelog: from-commits`:
 
 1. A repo declaring `changelog: from-commits` plans a release whose `Bullets` come from the commit range, with no `## Unreleased` heading present.
 2. The filter admits only `feat` / `fix` / `perf` / `revert` subjects, and a `Changelog: skip` trailer suppresses an otherwise-eligible commit.
-3. Bucketing matches the reference: one entry per merge bucket, one per direct first-parent commit, and no commit lost (the defensive catch-all).
-4. The bump follows the reference: any `feat` → minor, otherwise patch.
+3. Bucketing matches the reference: one bullet per **(bucket, type)** — a PR carrying a `feat` and a `fix` yields two — rendered `- **<type>** — <shorthash> <subject>[, <shorthash> <subject>…]`, oldest-first inside the bucket, types in `ENTRY_TYPES` order; one bucket per merge commit and per direct first-parent commit, and no commit lost (the defensive catch-all).
+4. The bump follows the reference: a breaking `!` subject → major (subject to the existing `allowMajorBump` guard), else any `feat` → minor, else patch.
 5. Planning records `from_commit` / `to_commit` on `PlanOutput` (a spec amendment — `pkg/plan_output.go:17-18` requires one for a new field).
 6. Execution inserts the section above the newest existing `## v` heading when no `## Unreleased` exists, and renames `## Unreleased` as before when it does.
 7. A repo without the marker behaves exactly as today.
