@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [008-feat-changelog-from-commits]
+summary: Added the recorded compare fixture and decode-plus-build golden test for the from-commits path, proved the four required mutations turn the suite red then restored the tree, and landed the single CHANGELOG entry plus README/CLAUDE.md documentation.
+execution_id: github-releaser-agent-changelog-commits-exec-025-spec-008-fixture-mutation
+dark-factory-version: v0.201.3
 created: "2026-12-13T14:25:00Z"
 queued: "2026-12-13T17:41:49Z"
+started: "2026-12-13T20:26:29Z"
+completed: "2026-12-13T20:29:07Z"
 branch: dark-factory/feat-changelog-from-commits
 ---
 

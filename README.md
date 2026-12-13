@@ -24,6 +24,8 @@ producer that emits release tasks is
 6. Commit (`CHANGELOG.md` only — explicit path, never `git add -A`), tag
    `vX.Y.Z`, and push commit + tag to `master`.
 
+A repo that declares `changelog: from-commits` in `.maintainer.yaml` and has no `## Unreleased` heading instead builds the release section from the commit range: conventional `feat`/`fix`/`perf`/`revert` subjects, bucketed per merged PR, with `Changelog: skip` respected. Planning is deterministic on this path and makes no LLM call; the section is inserted above the newest version heading.
+
 On a protected branch the push works because the releaser's GitHub App is a
 **bypass actor** in the repo's `master-protection` ruleset (see
 [`bborbe/maintainer`](https://github.com/bborbe/maintainer) — safety model:
