@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [008-feat-changelog-from-commits]
+summary: Added from_commit/to_commit/dropped PlanOutput fields, major_bump_not_allowed precondition, and deterministic ClassifyBump with table + JSON-contract tests
+execution_id: github-releaser-agent-changelog-commits-exec-022-spec-008-bump-plan-output
+dark-factory-version: v0.201.3
 created: "2026-12-13T14:10:00Z"
 queued: "2026-12-13T17:41:49Z"
+started: "2026-12-13T18:46:51Z"
+completed: "2026-12-13T18:51:29Z"
 branch: dark-factory/feat-changelog-from-commits
 ---
 

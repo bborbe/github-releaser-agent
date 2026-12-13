@@ -111,6 +111,30 @@ var _ = Describe("HasSkipTrailer", func() {
 	)
 })
 
+var _ = Describe("ClassifyBump", func() {
+	DescribeTable(
+		"maps admitted entries to a bump kind",
+		func(entries []githubcommits.Entry, expected string) {
+			Expect(githubcommits.ClassifyBump(entries)).To(Equal(expected))
+		},
+		Entry("feat → minor", []githubcommits.Entry{{Type: "feat"}}, "minor"),
+		Entry("fix → patch", []githubcommits.Entry{{Type: "fix"}}, "patch"),
+		Entry("perf → patch", []githubcommits.Entry{{Type: "perf"}}, "patch"),
+		Entry("revert → patch", []githubcommits.Entry{{Type: "revert"}}, "patch"),
+		Entry(
+			"breaking fix → major",
+			[]githubcommits.Entry{{Type: "fix", Breaking: true}},
+			"major",
+		),
+		Entry("breaking wins over feat",
+			[]githubcommits.Entry{{Type: "feat"}, {Type: "fix", Breaking: true}}, "major"),
+		Entry("feat wins over fix",
+			[]githubcommits.Entry{{Type: "feat"}, {Type: "fix"}}, "minor"),
+		Entry("nil → none", nil, "none"),
+		Entry("empty → none", []githubcommits.Entry{}, "none"),
+	)
+})
+
 var _ = Describe("Build", func() {
 	It("renders the nine-commit graph", func() {
 		section := githubcommits.Build(graph())

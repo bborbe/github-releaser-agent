@@ -298,6 +298,26 @@ func ancestors(
 	return result
 }
 
+// ClassifyBump maps admitted entries to a bump kind. A breaking entry wins
+// (major); otherwise any feat makes it minor; otherwise any admitted entry
+// makes it patch; no entries is "none". "none" is not a semver.BumpVersion
+// argument — callers must short-circuit it before computing a version.
+func ClassifyBump(entries []Entry) string {
+	if len(entries) == 0 {
+		return "none"
+	}
+	bump := "patch"
+	for _, e := range entries {
+		if e.Breaking {
+			return "major"
+		}
+		if e.Type == "feat" {
+			bump = "minor"
+		}
+	}
+	return bump
+}
+
 // shortSHA returns the first seven characters of sha, or sha when shorter.
 func shortSHA(sha string) string {
 	if len(sha) > 7 {
