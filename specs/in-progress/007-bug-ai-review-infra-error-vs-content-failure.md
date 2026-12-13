@@ -1,6 +1,7 @@
 ---
-status: approved
+status: generating
 approved: "2026-12-09T22:01:59Z"
+generating: "2026-12-13T18:33:59Z"
 branch: dark-factory/bug-ai-review-infra-error-vs-content-failure
 ---
 

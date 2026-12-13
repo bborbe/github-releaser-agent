@@ -51,10 +51,23 @@ type TagsFetcher interface {
 
 	// CompareCommits returns GitHub's comparison of base...head for
 	// owner/repo. Costs one compare call — no pagination, no per-commit
-	// request. Returns a wrapped error on empty args, transport failure,
-	// non-2xx (including 404 for an unknown ref), and decode failure.
-	// BehindBy is nil when the payload does not carry the key.
+	// request. The result carries the range's commits (oldest-first), the
+	// range's base commit SHA, and GitHub's total commit count alongside the
+	// ahead/behind counters the containment guard reads; all of it arrives in
+	// the same single response. Returns a wrapped error on empty args,
+	// transport failure, non-2xx (including 404 for an unknown ref), and
+	// decode failure. BehindBy is nil when the payload does not carry the key.
 	CompareCommits(ctx context.Context, owner, repo, base, head string) (CompareResult, error)
+}
+
+// CompareCommit is one commit in the compared range.
+type CompareCommit struct {
+	// SHA is the full 40-character commit SHA.
+	SHA string
+	// Parents are the full SHAs of this commit's parents, first parent first.
+	Parents []string
+	// Message is the full commit message (subject, body and trailers).
+	Message string
 }
 
 // CompareResult is the subset of GitHub's compare payload the planning step
@@ -68,10 +81,39 @@ type TagsFetcher interface {
 // "contained": that would close a release task with unreleased work on a
 // shape change, which is the exact class of defect the containment guard
 // exists to remove (spec 006 § Failure Modes row 6).
+//
+// TotalCommits is GitHub's count for the whole range; the commits array is
+// capped, so a TotalCommits larger than len(Commits) means a truncated range.
+// BaseCommitSHA is the full SHA of the range's base commit. Commits is the
+// returned range, oldest-first, so its last element is the range's head.
 type CompareResult struct {
-	Status   string `json:"status"`
-	AheadBy  int    `json:"ahead_by"`
-	BehindBy *int   `json:"behind_by"`
+	Status        string          `json:"status"`
+	AheadBy       int             `json:"ahead_by"`
+	BehindBy      *int            `json:"behind_by"`
+	TotalCommits  int             `json:"total_commits"`
+	BaseCommitSHA string          `json:"-"`
+	Commits       []CompareCommit `json:"commits"`
+}
+
+// compareResponseWire mirrors the nested GitHub compare payload. It exists so
+// the public CompareResult stays flat; CompareCommits converts one to the other.
+type compareResponseWire struct {
+	Status       string `json:"status"`
+	AheadBy      int    `json:"ahead_by"`
+	BehindBy     *int   `json:"behind_by"`
+	TotalCommits int    `json:"total_commits"`
+	BaseCommit   struct {
+		SHA string `json:"sha"`
+	} `json:"base_commit"`
+	Commits []struct {
+		SHA     string `json:"sha"`
+		Parents []struct {
+			SHA string `json:"sha"`
+		} `json:"parents"`
+		Commit struct {
+			Message string `json:"message"`
+		} `json:"commit"`
+	} `json:"commits"`
 }
 
 // ErrNoTags signals the repo has no usable semver tag (empty tag list,
@@ -347,9 +389,28 @@ func (f *httpTagsFetcher) CompareCommits(
 		return CompareResult{}, err
 	}
 
-	var result CompareResult
-	if err := json.Unmarshal(body, &result); err != nil {
+	var wire compareResponseWire
+	if err := json.Unmarshal(body, &wire); err != nil {
 		return CompareResult{}, errors.Wrapf(ctx, err, "compare commits: decode json")
+	}
+	result := CompareResult{
+		Status:        wire.Status,
+		AheadBy:       wire.AheadBy,
+		BehindBy:      wire.BehindBy,
+		TotalCommits:  wire.TotalCommits,
+		BaseCommitSHA: wire.BaseCommit.SHA,
+		Commits:       make([]CompareCommit, 0, len(wire.Commits)),
+	}
+	for _, c := range wire.Commits {
+		parents := make([]string, 0, len(c.Parents))
+		for _, p := range c.Parents {
+			parents = append(parents, p.SHA)
+		}
+		result.Commits = append(result.Commits, CompareCommit{
+			SHA:     c.SHA,
+			Parents: parents,
+			Message: c.Commit.Message,
+		})
 	}
 
 	behind := "absent"
@@ -357,8 +418,9 @@ func (f *httpTagsFetcher) CompareCommits(
 		behind = fmt.Sprintf("%d", *result.BehindBy)
 	}
 	glog.V(2).Infof(
-		"compare commits: %s/%s base=%s head=%s status=%s ahead=%d behind=%s",
+		"compare commits: %s/%s base=%s head=%s status=%s ahead=%d behind=%s total=%d commits=%d",
 		owner, repo, base, head, result.Status, result.AheadBy, behind,
+		result.TotalCommits, len(result.Commits),
 	)
 	return result, nil
 }
