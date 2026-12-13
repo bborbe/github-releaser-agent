@@ -1,5 +1,7 @@
 ---
-status: draft
+status: approved
+approved: "2026-12-13T13:14:48Z"
+branch: dark-factory/feat-changelog-from-commits
 ---
 
 ## Summary
