@@ -161,7 +161,6 @@ func firstParentBuckets(
 		index[c.SHA] = i
 	}
 
-	buckets := [][]string{}
 	merges := [][]string{}
 	directs := [][]string{}
 	walked := map[string]bool{}
@@ -189,6 +188,7 @@ func firstParentBuckets(
 	// order reads differently for any history with a direct commit between
 	// two merges, and the two implementations are meant to be interchangeable
 	// during migration.
+	buckets := make([][]string, 0, len(merges)+len(directs))
 	buckets = append(buckets, merges...)
 	buckets = append(buckets, directs...)
 	return buckets
