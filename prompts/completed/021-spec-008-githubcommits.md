@@ -1,8 +1,13 @@
 ---
-status: approved
+status: completed
 spec: [008-feat-changelog-from-commits]
+summary: Added pure-Go pkg/githubcommits with conventional-commit parsing, Changelog skip-trailer handling, first-parent merge bucketing, catch-all, sanitized rendering, and full Ginkgo tests at 97.1% coverage; make precommit exits 0.
+execution_id: github-releaser-agent-changelog-commits-exec-021-spec-008-githubcommits
+dark-factory-version: v0.201.3
 created: "2026-12-13T14:05:00Z"
 queued: "2026-12-13T17:41:49Z"
+started: "2026-12-13T18:39:15Z"
+completed: "2026-12-13T18:46:48Z"
 branch: dark-factory/feat-changelog-from-commits
 ---
 
