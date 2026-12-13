@@ -1,8 +1,9 @@
 ---
-status: prompted
+status: verifying
 approved: "2026-12-13T13:14:48Z"
 generating: "2026-12-13T18:30:53Z"
 prompted: "2026-12-13T18:32:04Z"
+verifying: "2026-12-13T20:29:07Z"
 branch: dark-factory/feat-changelog-from-commits
 ---
 
