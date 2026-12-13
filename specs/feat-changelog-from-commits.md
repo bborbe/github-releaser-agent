@@ -38,8 +38,10 @@ When the target repo declares `changelog: from-commits`, the releaser fetches th
 - [ ] **AC5** — Bump: any breaking `!` → `major` subject to the existing `allowMajorBump` guard; else any `feat` → `minor`; else `patch`; zero admitted commits → `none`. *Evidence: a table test per branch, pasted.*
 - [ ] **AC6** — Planning sets `PlanOutput.FromCommit` and `ToCommit` to the full 40-char SHAs of the compare range's base and head. *Evidence: the fixture test asserts both values exactly.*
 - [ ] **AC7** — Execution inserts `## vX.Y.Z` above the newest existing `## v` heading when no `## Unreleased` exists; with no `## v` heading at all it inserts after the preamble, per `docs/dod.md:38`. *Evidence: two fixture tests, pasted.*
-- [ ] **AC8** — A repo whose marker is absent or `hand-written` takes today's path unchanged, with no compare fetch. *Evidence: an existing planning test still passes unchanged, named in the paste.*
-- [ ] **AC9** — `make precommit` exits 0. *Evidence: exit code plus the tail of the output.*
+- [ ] **AC8** — A repo whose marker is absent or `hand-written` takes today's path unchanged, and a repo carrying the marker **and** a `## Unreleased` heading also takes it, with no compare fetch in either case. *Evidence: the existing planning test still passes unchanged, and `tagsFetcher.CompareCommitsCallCount() == 0` for both shapes, pasted.*
+- [ ] **AC9** — Each of the four mutation runs — remove the filter, the bucketing, the `Changelog: skip` handling, the no-`## Unreleased` branch — fails, with the failing output pasted. *Evidence: four `go test` outputs, each red, each naming the removed behaviour.*
+- [ ] **AC10** — A commit whose subject is not an entry type appears in `PlanOutput.Dropped` as `<shorthash> <subject>` and in no bullet. *Evidence: a fixture test asserting both, pasted.*
+- [ ] **AC11** — `make precommit` exits 0. *Evidence: exit code plus the tail of the output.*
 
 ## Verification
 
@@ -47,9 +49,11 @@ When the target repo declares `changelog: from-commits`, the releaser fetches th
 
 ```bash
 cd /workspace && make precommit; echo "precommit exit=$?"
-go test ./pkg/... -run 'Changelog|Compare|Plan' -v 2>&1 | tail -40
+go test ./pkg/... -args -ginkgo.focus='Changelog|Compare|Plan' -ginkgo.v 2>&1 | tail -40
 grep -c 'from_commit\|to_commit' pkg/plan_output.go   # expect 2
 ```
+
+Every package's sole test entry is `func TestSuite`, so a `-run` filter selects nothing and exits 0 — the `-ginkgo.focus` form is the one that can fail.
 
 Each AC's evidence is pasted into the prompt's result section. The four mutation runs — remove the filter, the bucketing, the `Changelog: skip` handling, and the no-`## Unreleased` branch in turn — must each fail, with the failing output pasted.
 
@@ -66,7 +70,7 @@ The real-environment proof is the parent task's dev canary and prod release, not
 5. Inside a bucket, admitted commits are ordered oldest-first and grouped by type in `feat, fix, perf, revert` order; one bullet per (bucket, type).
 6. `PlanOutput.Bullets` stores the unprefixed text (`**feat** — abc1234 subject`), because `ExtractUnreleasedBullets` strips a leading `- `; exactly one `- ` is prepended at render.
 7. Bump: breaking `!` → `major` subject to `allowMajorBump`; else `feat` → `minor`; else `patch`; zero admitted → `none` and the release ends `nothing_to_release`.
-8. Non-conventional, non-merge commits are surfaced as `dropped` (hash + subject), never silently lost.
+8. Non-conventional, non-merge commits are surfaced as `PlanOutput.Dropped []string` (each entry `<shorthash> <subject>`), never silently lost.
 9. Execution inserts `## vX.Y.Z` above the newest `## v` heading; with no heading, after the preamble.
 10. When the marker is present **and** a `## Unreleased` heading also exists, the hand-written path wins and no compare fetch happens.
 
@@ -85,15 +89,15 @@ The real-environment proof is the parent task's dev canary and prod release, not
 
 ## Failure Modes
 
-| Failure | Behaviour |
-|---|---|
-| Compare API errors or 404s | Fail closed: the release fails with the error, never silently falls back to the hand-written path |
-| Zero admitted commits | `bump: none`, empty bullets, release ends `nothing_to_release` — not a `patch` |
-| Base tag unresolvable | Fail closed with the tag named in the error |
-| Compare range > 250 commits (API truncation) | Emit a warning naming the truncation; do not silently build a partial section |
-| No `## v` heading in CHANGELOG | Insert after the preamble (`docs/dod.md:38`) |
-| Marker present **and** `## Unreleased` present | Hand-written path wins; no fetch |
-| Breaking subject with `allowMajorBump: false` | Do not bump major; fail closed with a message naming the setting |
+| Failure | Behaviour | Recovery |
+|---|---|---|
+| Compare API errors or 404s | Fail closed: the release fails with the error, never silently falls back to the hand-written path | Operator re-delegates the task with a corrected tag; the marker can be removed to revert the repo to the hand-written path |
+| Zero admitted commits | `bump: none`, empty bullets, release ends `nothing_to_release` — not a `patch` | Land a `feat:`/`fix:` commit and re-file the release task |
+| Base tag unresolvable | Fail closed with the tag named in the error | Operator corrects `current_version` in the task frontmatter and re-delegates |
+| Compare range > 250 commits (API truncation) | Emit a warning naming the truncation; do not silently build a partial section | Split the range by cutting an intermediate tag, or accept the warning and review the section by hand |
+| No `## v` heading in CHANGELOG | Insert after the preamble (`docs/dod.md:38`) | None needed — this is the correct shape for a first section |
+| Marker present **and** `## Unreleased` present | Hand-written path wins; no fetch | Remove the marker once the section is cut, or remove `## Unreleased` to opt in |
+| Breaking subject with `allowMajorBump: false` | Do not bump major; fail closed with a message naming the setting | Operator sets `allowMajorBump: true` for that repo, or rewrites the subject |
 
 ## Security / Abuse
 
