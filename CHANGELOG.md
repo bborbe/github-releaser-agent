@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- fix: bump `bborbe/maintainer` to v0.56.0, whose `DockerBuildConfig` declares `pushSecret` and `deadlineSeconds` — a repo carrying those two keys (the release watcher's own build config owns them) was rejected here as `invalid_config` on every parse, so it could not be released at all
+
 ## v0.14.0
 
 - feat(planning): a repo declaring `changelog: from-commits` in `.maintainer.yaml` now builds its release section from the commit range when no `## Unreleased` heading exists. Planning fetches GitHub's compare range, admits only conventional `feat`/`fix`/`perf`/`revert` subjects (suppressing a `Changelog: skip` trailer), buckets entries per merged PR, and records the full `from_commit`/`to_commit` SHAs and any dropped subjects on the plan. Execution inserts the new `## vX.Y.Z` section above the newest version heading, or after the preamble when none exists. The hand-written `## Unreleased` path is unchanged and makes no compare fetch
