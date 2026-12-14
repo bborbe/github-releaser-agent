@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	agentlib "github.com/bborbe/agent"
 	"github.com/bborbe/errors"
@@ -2057,6 +2058,139 @@ task_identifier: gh-release-bborbe-example-master-aborted
 				Expect(
 					secondResolution.ObservedRemoteSHA,
 				).To(Equal(firstResolution.ObservedRemoteSHA))
+			},
+		)
+	})
+
+	Context("from-commits insert (spec 008)", func() {
+		const fromCommitsTaskMD = `---
+status: in_progress
+phase: execution
+assignee: github-releaser-agent
+task_type: github-release
+repo: bborbe/example
+clone_url: https://github.com/bborbe/example.git
+ref: master
+current_version: v1.2.7
+task_identifier: gh-release-bborbe-example-master-from-commits
+---
+
+# release task
+
+## Plan
+
+` + "```json" + `
+{
+  "outcome": "ready",
+  "bump": "patch",
+  "reasoning": "from commits",
+  "current_version": "v1.2.7",
+  "next_version": "1.2.8",
+  "next_version_header": "## v1.2.8",
+  "header_prefix_style": "v",
+  "bullets": ["**feat** — abc1234 add x", "**fix** — def5678 fix y"],
+  "from_commit": "0123456789abcdef0123456789abcdef01234567",
+  "to_commit": "89abcdef0123456789abcdef0123456789abcdef"
+}
+` + "```" + `
+`
+
+		It(
+			"inserts a new section above the newest version heading; no ## Unreleased; Done/ai_review",
+			func() {
+				fakeOps := &gitmocks.GitOps{}
+				fakeOps.CloneStub = func(_ context.Context, _, _, workdir string) error {
+					Expect(os.MkdirAll(workdir, 0o750)).To(Succeed())
+					content := []byte(
+						"# Changelog\n\nAll notable changes.\n\n## v1.2.7\n\n- old\n",
+					)
+					Expect(
+						os.WriteFile(filepath.Join(workdir, "CHANGELOG.md"), content, 0o600),
+					).To(Succeed())
+					return nil
+				}
+				fakeOps.CommitStub = func(_ context.Context, workdir, _ string, _ ...string) (string, error) {
+					content, readErr := os.ReadFile(filepath.Join(workdir, "CHANGELOG.md"))
+					Expect(readErr).NotTo(HaveOccurred())
+					got := string(content)
+					Expect(got).To(ContainSubstring("## v1.2.8"))
+					Expect(got).To(ContainSubstring("- **feat** — abc1234 add x"))
+					Expect(got).To(ContainSubstring("- **fix** — def5678 fix y"))
+					Expect(
+						strings.Index(got, "## v1.2.8"),
+					).To(BeNumerically("<", strings.Index(got, "## v1.2.7")))
+					Expect(got).NotTo(ContainSubstring("## Unreleased"))
+					return "abc1234", nil
+				}
+				fakeOps.CommittedFilesReturns([]string{"CHANGELOG.md"}, nil)
+				fakeOps.TagReturns(nil)
+
+				step := pkg.NewExecutionStep(fakeOps, "")
+				md, err := agentlib.ParseMarkdown(context.Background(), fromCommitsTaskMD)
+				Expect(err).NotTo(HaveOccurred())
+
+				result, err := step.Run(context.Background(), md)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result.Status).To(Equal(agentlib.AgentStatusDone))
+				Expect(result.NextPhase).To(Equal("ai_review"))
+				Expect(fakeOps.TagCallCount()).To(Equal(1))
+
+				got, err := agentlib.ExtractSection[pkg.ResultOutput](
+					context.Background(),
+					md,
+					"## Result",
+				)
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(func() {
+					_ = os.RemoveAll(got.Workdir)
+				})
+			},
+		)
+
+		It(
+			"inserts after the preamble when no version heading exists",
+			func() {
+				fakeOps := &gitmocks.GitOps{}
+				fakeOps.CloneStub = func(_ context.Context, _, _, workdir string) error {
+					Expect(os.MkdirAll(workdir, 0o750)).To(Succeed())
+					content := []byte("# Changelog\n\nAll notable changes.\n")
+					Expect(
+						os.WriteFile(filepath.Join(workdir, "CHANGELOG.md"), content, 0o600),
+					).To(Succeed())
+					return nil
+				}
+				fakeOps.CommitStub = func(_ context.Context, workdir, _ string, _ ...string) (string, error) {
+					content, readErr := os.ReadFile(filepath.Join(workdir, "CHANGELOG.md"))
+					Expect(readErr).NotTo(HaveOccurred())
+					got := string(content)
+					Expect(got).To(ContainSubstring("## v1.2.8"))
+					Expect(got).To(ContainSubstring("- **feat** — abc1234 add x"))
+					Expect(got).To(ContainSubstring("- **fix** — def5678 fix y"))
+					Expect(strings.Index(got, "All notable changes.")).To(
+						BeNumerically("<", strings.Index(got, "## v1.2.8")),
+					)
+					return "abc1234", nil
+				}
+				fakeOps.CommittedFilesReturns([]string{"CHANGELOG.md"}, nil)
+				fakeOps.TagReturns(nil)
+
+				step := pkg.NewExecutionStep(fakeOps, "")
+				md, err := agentlib.ParseMarkdown(context.Background(), fromCommitsTaskMD)
+				Expect(err).NotTo(HaveOccurred())
+
+				result, err := step.Run(context.Background(), md)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result.Status).To(Equal(agentlib.AgentStatusDone))
+
+				got, err := agentlib.ExtractSection[pkg.ResultOutput](
+					context.Background(),
+					md,
+					"## Result",
+				)
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(func() {
+					_ = os.RemoveAll(got.Workdir)
+				})
 			},
 		)
 	})

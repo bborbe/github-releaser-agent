@@ -90,6 +90,7 @@ Standalone binary; the shared lib is imported from `github.com/bborbe/maintainer
 - `pkg/steps_ai_review.go` — AI review + push gating.
 - `pkg/prompts/` — embedded Claude prompts (`bump_classification.md`, rewrite, faithfulness) + typed verdict parsers.
 - `pkg/changelog/` — `## Unreleased` validate / extract / rewrite.
+- `pkg/githubcommits/` — the deterministic `changelog: from-commits` builder (subject filter, `Changelog:` trailer, first-parent merge buckets, bullet rendering).
 - `pkg/semver/` — bump-version arithmetic.
 - `pkg/git/` — deterministic git ops (CHANGELOG-only commit, tag, push).
 - `pkg/githubauth/` — GitHub App auth (bypass actor on protected branches).
@@ -103,6 +104,7 @@ Standalone binary; the shared lib is imported from `github.com/bborbe/maintainer
 - **Commits touch `CHANGELOG.md` only**, via explicit pathspec. Never `git add -A` / `git add .`.
 - **Escalation over guessing.** A planning step that cannot proceed returns `NeedsInput`/`human_review` (clear assignee, set `previous_assignee: github-releaser-agent`) — never auto-advances to `done`, except the nothing_to_release carve-outs below.
 - **Containment closure.** Planning closes a release task as `nothing_to_release` when the task's `ref` is already contained in the released tag — GitHub's compare of `ref...tag-commit` reports `behind_by: 0` with status `ahead` or `identical`. Fail-open on any lookup or compare error, on an unknown status, and on an absent `behind_by` key.
+- **From-commits changelogs** — a repo declaring `changelog: from-commits` with no `## Unreleased` heading builds its section from GitHub's compare range. Planning is deterministic on this path (no LLM call); a breaking commit without `release.allowMajorBump` escalates instead of silently cutting a minor; execution inserts the section above the newest version heading.
 - **Major-bump guard** — a `major` verdict without `release.allowMajorBump: true` (or `--allow-major`) escalates instead of cutting a major. Decision table is spec-frozen in `pkg/steps_planning.go` `applyMajorBumpGuard`; changing it MUST update the upstream spec first.
 - **Factory functions are pure composition** — no conditionals, no I/O, no `context.Background()`.
 - **Errors** use `github.com/bborbe/errors` with context wrapping; **logging** is `glog` with `V(n)`-gated `Info`.

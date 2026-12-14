@@ -516,3 +516,89 @@ var _ = DescribeTable("lenient unreleased-section detection (spec 065)",
 		content: []byte("## WIP\n\n- feat: x\n\n## v1.2.8\n"),
 	}),
 )
+
+var _ = Describe("InsertVersionSection", func() {
+	DescribeTable("inserts a new version section",
+		func(input []byte, header string, bullets []string, expected []byte) {
+			got, err := changelog.InsertVersionSection(
+				context.Background(),
+				input,
+				header,
+				bullets,
+			)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(got)).To(Equal(string(expected)))
+		},
+		Entry(
+			"inserts above the newest version heading",
+			[]byte("# Changelog\n\nAll notable changes.\n\n## v1.7.7\n\n- old\n"),
+			"## v2.0.0",
+			[]string{"**feat** — abc1234 add x", "**fix** — def5678 fix y"},
+			[]byte(
+				"# Changelog\n\nAll notable changes.\n\n## v2.0.0\n\n- **feat** — abc1234 add x\n- **fix** — def5678 fix y\n\n## v1.7.7\n\n- old\n",
+			),
+		),
+		Entry(
+			"appends after the preamble when no version heading exists",
+			[]byte("# Changelog\n\nAll notable changes.\n"),
+			"## v2.0.0",
+			[]string{"**feat** — abc1234 add x", "**fix** — def5678 fix y"},
+			[]byte(
+				"# Changelog\n\nAll notable changes.\n\n## v2.0.0\n\n- **feat** — abc1234 add x\n- **fix** — def5678 fix y\n",
+			),
+		),
+		Entry(
+			"unprefixed version heading counts as a version heading",
+			[]byte("# Changelog\n\n## 1.2.3\n\n- old\n"),
+			"## v2.0.0",
+			[]string{"**feat** — abc1234 add x"},
+			[]byte(
+				"# Changelog\n\n## v2.0.0\n\n- **feat** — abc1234 add x\n\n## 1.2.3\n\n- old\n",
+			),
+		),
+		Entry(
+			"file with no ## heading appends at end of file",
+			[]byte("# Changelog\n\nAll notable changes.\n\nSome prose.\n"),
+			"## v2.0.0",
+			[]string{"**feat** — abc1234 add x"},
+			[]byte(
+				"# Changelog\n\nAll notable changes.\n\nSome prose.\n\n## v2.0.0\n\n- **feat** — abc1234 add x\n",
+			),
+		),
+	)
+
+	It("returns a wrapped error when bullets is empty", func() {
+		got, err := changelog.InsertVersionSection(
+			context.Background(),
+			[]byte("# Changelog\n\n## v1.7.7\n\n- old\n"),
+			"## v2.0.0",
+			nil,
+		)
+		Expect(err).To(HaveOccurred())
+		Expect(err.Error()).To(ContainSubstring("insert version section: no bullets"))
+		Expect(got).To(BeNil())
+	})
+})
+
+var _ = Describe("HasUnreleasedSection", func() {
+	DescribeTable("HasUnreleasedSection",
+		func(content []byte, want bool) {
+			Expect(changelog.HasUnreleasedSection(content)).To(Equal(want))
+		},
+		Entry("## Unreleased is an unreleased section",
+			[]byte("# Changelog\n\n## Unreleased\n\n- feat: x\n"), true),
+		Entry("## WIP is not an unreleased section — only ## Unreleased is",
+			[]byte("# Changelog\n\n## WIP\n\n- feat: x\n"), false),
+		Entry("## Contributing is not an unreleased section",
+			[]byte("# Changelog\n\n## Contributing\n\n- feat: x\n"), false),
+		Entry("## Unreleased is an unreleased section",
+			[]byte("# Changelog\n\n## Unreleased\n\n- feat: x\n"), true),
+		Entry("preamble plus only a version heading has none",
+			[]byte("# Changelog\n\nAll notable changes.\n\n## v1.0.0\n\n- old\n"), false),
+		Entry("unprefixed version heading has none",
+			[]byte("# Changelog\n\n## 1.0.0\n\n- old\n"), false),
+		Entry("empty content has none", []byte{}, false),
+		Entry("preamble-only file has none",
+			[]byte("# Changelog\n\nAll notable changes.\n"), false),
+	)
+})

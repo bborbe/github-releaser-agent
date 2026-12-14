@@ -1402,6 +1402,15 @@ func (s *aiReviewStep) checkFaithfulness(
 	checks *ReviewChecks,
 	failedChecks *[]string,
 ) (string, []FaithfulnessVerdict, error) {
+	// A commit-built section has no "original" to be faithful to: its
+	// entries ARE the commit subjects, and plan.OriginalUnreleased is
+	// empty by construction on this path. Running the check anyway makes
+	// every bullet look non-derivable, so the release is rejected and
+	// never pushed — for every opted-in repo, on every release.
+	if plan.FromCommit != "" {
+		checks.FaithfulnessOK = true
+		return OverallPass, nil, nil
+	}
 	if result.Workdir == "" {
 		// No workdir → no final body to read. Cannot run the
 		// semantic check; mark unknown so the operator triages.

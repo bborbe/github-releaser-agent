@@ -17,16 +17,30 @@ package pkg
 // No `Details map[string]any`: concrete fields only. Future fields require
 // a spec amendment.
 type PlanOutput struct {
-	Outcome            string   `json:"outcome"`
-	Bump               string   `json:"bump,omitempty"`
-	Reasoning          string   `json:"reasoning,omitempty"`
-	CurrentVersion     string   `json:"current_version,omitempty"`
-	NextVersion        string   `json:"next_version,omitempty"`
-	NextVersionHeader  string   `json:"next_version_header,omitempty"`
-	HeaderPrefixStyle  string   `json:"header_prefix_style,omitempty"`
-	Bullets            []string `json:"bullets,omitempty"`
-	Reason             string   `json:"reason,omitempty"`
-	PreconditionFailed string   `json:"precondition_failed,omitempty"`
+	Outcome           string   `json:"outcome"`
+	Bump              string   `json:"bump,omitempty"`
+	Reasoning         string   `json:"reasoning,omitempty"`
+	CurrentVersion    string   `json:"current_version,omitempty"`
+	NextVersion       string   `json:"next_version,omitempty"`
+	NextVersionHeader string   `json:"next_version_header,omitempty"`
+	HeaderPrefixStyle string   `json:"header_prefix_style,omitempty"`
+	Bullets           []string `json:"bullets,omitempty"`
+
+	// FromCommit and ToCommit are the full 40-character SHAs of the
+	// `changelog: from-commits` compare range's base and head (spec 008).
+	// Both empty on the hand-written `## Unreleased` path. Execution branches
+	// on FromCommit to choose insert-vs-rename.
+	FromCommit string `json:"from_commit,omitempty"`
+	ToCommit   string `json:"to_commit,omitempty"`
+
+	// Dropped lists non-conventional, non-merge commit subjects from the
+	// from-commits path as "<shorthash> <subject>" (spec 008 AC10), so a
+	// commit that produced no bullet is still visible on the task page.
+	// Empty on the hand-written path.
+	Dropped []string `json:"dropped,omitempty"`
+
+	Reason             string `json:"reason,omitempty"`
+	PreconditionFailed string `json:"precondition_failed,omitempty"`
 
 	// OriginalUnreleased is the raw ## Unreleased body (verbatim, line-endings
 	// preserved) captured at planning time. ai-review reads this from the task
@@ -132,4 +146,9 @@ const (
 	// precondition values; planning code appends the field name, e.g.
 	// "missing_frontmatter_clone_url".
 	PreconditionMissingFrontmatter = "missing_frontmatter_"
+	// PreconditionMajorBumpNotAllowed is the from-commits guard: a breaking
+	// commit (`!`) was found but release.allowMajorBump is not true and the
+	// per-run --allow-major flag is not set. Planning escalates rather than
+	// silently cutting a minor (spec 008 § Failure Modes).
+	PreconditionMajorBumpNotAllowed = "major_bump_not_allowed"
 )

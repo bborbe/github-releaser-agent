@@ -87,4 +87,36 @@ var _ = Describe("PlanOutput JSON contract", func() {
 		Expect(json.Unmarshal(b, &out)).To(Succeed())
 		Expect(out).To(Equal(in))
 	})
+
+	It("round-trips from-commits fields", func() {
+		in := pkg.PlanOutput{
+			Outcome:    pkg.PlanOutcomeReady,
+			Bump:       "minor",
+			FromCommit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			ToCommit:   "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			Dropped:    []string{"1111111 chore: bump deps"},
+		}
+		b, err := json.Marshal(in)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).To(ContainSubstring(`"from_commit"`))
+		Expect(string(b)).To(ContainSubstring(`"to_commit"`))
+		Expect(string(b)).To(ContainSubstring(`"dropped"`))
+
+		var out pkg.PlanOutput
+		Expect(json.Unmarshal(b, &out)).To(Succeed())
+		Expect(out).To(Equal(in))
+	})
+
+	It("omits from-commits fields on the hand-written plan", func() {
+		in := pkg.PlanOutput{
+			Outcome: pkg.PlanOutcomeReady,
+			Bump:    "patch",
+			Bullets: []string{"fix: stub"},
+		}
+		b, err := json.Marshal(in)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(b)).NotTo(ContainSubstring(`"from_commit"`))
+		Expect(string(b)).NotTo(ContainSubstring(`"to_commit"`))
+		Expect(string(b)).NotTo(ContainSubstring(`"dropped"`))
+	})
 })

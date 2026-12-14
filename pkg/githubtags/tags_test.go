@@ -853,6 +853,74 @@ var _ = Describe("CompareCommits", func() {
 		Expect(*got.BehindBy).To(Equal(0))
 	})
 
+	It("decodes commits, base SHA and total count", func() {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{
+				"status": "ahead",
+				"ahead_by": 2,
+				"behind_by": 0,
+				"total_commits": 2,
+				"base_commit": {"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+				"commits": [
+					{
+						"sha": "1111111111111111111111111111111111111111",
+						"parents": [{"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],
+						"commit": {"message": "feat: add alpha\n\nbody line\n\nChangelog: skip"}
+					},
+					{
+						"sha": "2222222222222222222222222222222222222222",
+						"parents": [{"sha": "1111111111111111111111111111111111111111"}],
+						"commit": {"message": "fix: correct beta"}
+					}
+				]
+			}`))
+		}))
+		defer server.Close()
+
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
+		got, err := fetcher.CompareCommits(ctx, "owner", "repo", "base", "head")
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(got.Status).To(Equal("ahead"))
+		Expect(got.AheadBy).To(Equal(2))
+		Expect(got.BehindBy).NotTo(BeNil())
+		Expect(*got.BehindBy).To(Equal(0))
+		Expect(got.TotalCommits).To(Equal(2))
+		Expect(got.BaseCommitSHA).To(Equal("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
+		Expect(got.Commits).To(HaveLen(2))
+		Expect(got.Commits[0].SHA).To(Equal("1111111111111111111111111111111111111111"))
+		Expect(got.Commits[1].SHA).To(Equal("2222222222222222222222222222222222222222"))
+		Expect(got.Commits[0].Parents).
+			To(Equal([]string{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}))
+		Expect(got.Commits[0].Message).To(ContainSubstring("Changelog: skip"))
+		Expect(got.Commits[1].Parents).
+			To(Equal([]string{"1111111111111111111111111111111111111111"}))
+	})
+
+	It("decodes an absent commits and total_commits cleanly", func() {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"status":"ahead","ahead_by":1,"behind_by":0}`))
+		}))
+		defer server.Close()
+
+		fetcher := githubtags.NewHTTPTagsFetcherForTest(
+			"test-token",
+			server.URL,
+			githubapimetrics.New(prometheus.NewRegistry(), "test", "test-cluster"),
+		)
+		got, err := fetcher.CompareCommits(ctx, "owner", "repo", "base", "head")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got.Commits).To(BeEmpty())
+		Expect(got.TotalCommits).To(Equal(0))
+		Expect(got.BaseCommitSHA).To(BeEmpty())
+	})
+
 	It("decodes an absent behind_by as nil, never as zero", func() {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
