@@ -1460,29 +1460,12 @@ func (s *aiReviewStep) checkFaithfulness(
 		checks.FaithfulnessOK = false
 		return "", nil, errors.Wrapf(ctx, err, "ai_review: extract section body")
 	}
-	// Key the comparison to the commit being cut, not the planning-time
-	// snapshot at the task's ref. The final body above is read from HEAD
-	// (the release commit execution created); the original ## Unreleased
-	// baseline is re-derived from HEAD^ — the same cut commit the release
-	// body is derived from. A bullet merged between planning and execution
-	// is therefore on both sides instead of reading as hallucinated.
-	baselineContent, baselineSHA, err := s.ops.FileAtCommit(
-		ctx, result.Workdir, faithfulnessBaselineRev, changelogFileName,
-	)
+	// Baseline from HEAD^ (the cut commit), not the planning snapshot at ref.
+	originalBody, _, err := s.readFaithfulnessBaseline(ctx, result)
 	if err != nil {
 		checks.FaithfulnessOK = false
-		return "", nil, errors.Wrapf(ctx, err, "ai_review: read baseline CHANGELOG")
+		return "", nil, err
 	}
-	originalBody, err := changelog.ExtractUnreleasedBody(ctx, baselineContent)
-	if err != nil {
-		checks.FaithfulnessOK = false
-		return "", nil, errors.Wrapf(ctx, err, "ai_review: extract baseline ## Unreleased body")
-	}
-	glog.V(2).Infof(
-		"ai_review: faithfulness baseline commit=%s (parent of release commit %s)",
-		baselineSHA,
-		result.CommitSHA,
-	)
 	prompt := prompts.ChangelogFaithfulnessPrompt() +
 		"\n\n## Original ## Unreleased body\n\n" + originalBody +
 		"\n\n## Final " + plan.NextVersionHeader + " body\n\n" + finalBody
@@ -1528,6 +1511,37 @@ func (s *aiReviewStep) checkFaithfulness(
 	checks.FaithfulnessOK = false
 	*failedChecks = append(*failedChecks, CheckFaithfulness)
 	return OverallFail, perEntry, nil
+}
+
+// readFaithfulnessBaseline re-derives the original ## Unreleased body from
+// the commit being cut — HEAD^ in result.Workdir, the parent of the release
+// commit HEAD — and returns the body plus the full resolved commit SHA.
+// Both sides of the faithfulness comparison therefore come from one workdir
+// clone: the final body is read from HEAD (the release commit execution
+// created on top), the baseline from HEAD^ — so a bullet merged between
+// planning and execution is present on both sides instead of reading as
+// hallucinated. An unreadable baseline is returned as an error so the caller
+// can roll it up as an infra error, never a content verdict.
+func (s *aiReviewStep) readFaithfulnessBaseline(
+	ctx context.Context,
+	result *ResultOutput,
+) (string, string, error) {
+	baselineContent, baselineSHA, err := s.ops.FileAtCommit(
+		ctx, result.Workdir, faithfulnessBaselineRev, changelogFileName,
+	)
+	if err != nil {
+		return "", "", errors.Wrapf(ctx, err, "ai_review: read baseline CHANGELOG")
+	}
+	originalBody, err := changelog.ExtractUnreleasedBody(ctx, baselineContent)
+	if err != nil {
+		return "", "", errors.Wrapf(ctx, err, "ai_review: extract baseline ## Unreleased body")
+	}
+	glog.V(2).Infof(
+		"ai_review: faithfulness baseline commit=%s (parent of release commit %s)",
+		baselineSHA,
+		result.CommitSHA,
+	)
+	return originalBody, baselineSHA, nil
 }
 
 // notesFor returns a human-readable one-liner naming each failed check,
