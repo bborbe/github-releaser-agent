@@ -295,6 +295,7 @@ func (g *osExecGitOps) FileAtCommit(
 	if err != nil {
 		return nil, "", errors.Wrapf(ctx, err, "git show %s:%s", rev, path)
 	}
+	glog.V(2).Infof("git show succeeded: rev=%s path=%s sha=%s", rev, path, commitSHA)
 	return content, commitSHA, nil
 }
 

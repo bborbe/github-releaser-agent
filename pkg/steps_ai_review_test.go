@@ -775,14 +775,12 @@ var _ = Describe("AIReviewStep", func() {
 			)
 		})
 
-		// Regression (task "A Release Task's Faithfulness Check Rejects a
-		// Bullet Merged After Its Ref"): the faithfulness comparison is keyed
-		// to the commit being cut (HEAD^ in the workdir), not to the
-		// planning-time snapshot at the task's ref. A bullet merged after the
-		// plan snapshot must read `present` (SC1); an invented bullet with no
-		// counterpart in the cut-commit baseline must still read
-		// `hallucinated` (SC2).
-		Context("faithfulness baseline keyed to the cut commit (SC1/SC2)", func() {
+		// The faithfulness comparison is keyed to the commit being cut
+		// (HEAD^ in the workdir), not to the planning-time snapshot at the
+		// task's ref. A bullet merged after the plan snapshot must read
+		// `present`; an invented bullet with no counterpart in the
+		// cut-commit baseline must still read `hallucinated`.
+		Context("faithfulness baseline keyed to the cut commit", func() {
 			// driveFaithfulRunnerFromPrompt simulates the faithfulness LLM:
 			// it parses the Original and Final blocks out of the prompt and
 			// marks each final entry present iff the identical line appears in
@@ -879,7 +877,7 @@ var _ = Describe("AIReviewStep", func() {
 			}
 
 			It(
-				"bullet merged after the plan snapshot reads present against the cut-commit baseline (SC1)",
+				"bullet merged after the plan snapshot reads present against the cut-commit baseline",
 				func() {
 					const mergedBullet = "- fix: who-needs-me no longer lists a rendered closer"
 					Expect(os.WriteFile(
@@ -935,7 +933,7 @@ var _ = Describe("AIReviewStep", func() {
 			)
 
 			It(
-				"invented bullet with no counterpart in the cut-commit baseline still reads hallucinated (SC2)",
+				"invented bullet with no counterpart in the cut-commit baseline still reads hallucinated",
 				func() {
 					const invented = "- fix: invented change nobody merged"
 					Expect(os.WriteFile(

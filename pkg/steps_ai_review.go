@@ -1470,13 +1470,11 @@ func (s *aiReviewStep) checkFaithfulness(
 		ctx, result.Workdir, faithfulnessBaselineRev, changelogFileName,
 	)
 	if err != nil {
-		glog.Warningf("ai_review: read baseline CHANGELOG failed (infra): %v", err)
 		checks.FaithfulnessOK = false
 		return "", nil, errors.Wrapf(ctx, err, "ai_review: read baseline CHANGELOG")
 	}
 	originalBody, err := changelog.ExtractUnreleasedBody(ctx, baselineContent)
 	if err != nil {
-		glog.Warningf("ai_review: extract baseline ## Unreleased body failed (infra): %v", err)
 		checks.FaithfulnessOK = false
 		return "", nil, errors.Wrapf(ctx, err, "ai_review: extract baseline ## Unreleased body")
 	}
