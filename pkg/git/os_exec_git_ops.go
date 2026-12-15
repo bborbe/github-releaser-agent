@@ -272,6 +272,32 @@ func parseLsRemoteOutput(out []byte, tag string) string {
 	return ""
 }
 
+// FileAtCommit resolves rev to a full 40-char commit SHA and returns the
+// contents of path as it stood in that commit. Read-only — both shell-outs
+// are argv-only with no shell interpolation.
+func (g *osExecGitOps) FileAtCommit(
+	ctx context.Context,
+	workdir, rev, path string,
+) ([]byte, string, error) {
+	// git -C <workdir> rev-parse <rev>
+	// #nosec G204 -- workdir is os.TempDir-rooted; rev and path are package
+	// constants at the call site; argv-only.
+	shaOut, err := exec.CommandContext(ctx, "git", "-C", workdir, "rev-parse", rev).Output()
+	if err != nil {
+		return nil, "", errors.Wrapf(ctx, err, "git rev-parse %s", rev)
+	}
+	commitSHA := strings.TrimSpace(string(shaOut))
+	// git -C <workdir> show <rev>:<path>
+	// #nosec G204 -- same as above; argv-only.
+	content, err := exec.CommandContext(
+		ctx, "git", "-C", workdir, "show", rev+":"+path,
+	).Output()
+	if err != nil {
+		return nil, "", errors.Wrapf(ctx, err, "git show %s:%s", rev, path)
+	}
+	return content, commitSHA, nil
+}
+
 // redactToken strips x-access-token:<TOK>@ patterns from stderr to prevent
 // GH_TOKEN from landing in error logs. Git can echo the URL with embedded
 // credentials on auth/clone failures (e.g.

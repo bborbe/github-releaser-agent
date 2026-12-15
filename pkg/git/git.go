@@ -85,4 +85,16 @@ type GitOps interface {
 	// ref is the branch/ref hint, logged only — the package does not pass it
 	// to `git ls-remote` (we query the tag directly).
 	LsRemote(ctx context.Context, cloneURL, ref, tag string) (sha string, err error)
+
+	// FileAtCommit resolves rev to a full 40-char commit SHA and returns the
+	// contents of path as it stood in that commit. Read-only: it shells out
+	// `git -C <workdir> rev-parse <rev>` and `git -C <workdir> show
+	// <rev>:<path>`. The ai_review faithfulness check uses it to read the
+	// ## Unreleased baseline from the commit being cut (HEAD^, the parent of
+	// the release commit in the workdir) — the same tree the final body is
+	// derived from — instead of the planning-time snapshot at the task's ref.
+	FileAtCommit(
+		ctx context.Context,
+		workdir, rev, path string,
+	) (content []byte, commitSHA string, err error)
 }

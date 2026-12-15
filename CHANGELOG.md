@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- fix: `ai_review` faithfulness compares the final `## vX.Y.Z` body against the `## Unreleased` body of the commit being cut (HEAD^ in the workdir) instead of the planning-time snapshot at the task's `ref`, so a bullet merged between planning and execution is reported `present` rather than `hallucinated`
+
 ## v0.14.1
 
 - fix: bump `bborbe/maintainer` to v0.56.0, whose `DockerBuildConfig` declares `pushSecret` and `deadlineSeconds` — a repo carrying those two keys (the release watcher's own build config owns them) was rejected here as `invalid_config` on every parse, so it could not be released at all
