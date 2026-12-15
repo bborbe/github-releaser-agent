@@ -495,4 +495,40 @@ var _ = Describe("LsRemote", func() {
 			Expect(recorded).NotTo(ContainSubstring(cloneURL + "refs/tags/"))
 		},
 	)
+
+	It(
+		"FileAtCommit resolves rev to the full commit SHA and returns the file at that commit",
+		func() {
+			repo, err := os.MkdirTemp("", "github-releaser-fileatcommit-*")
+			Expect(err).NotTo(HaveOccurred())
+			defer os.RemoveAll(repo)
+			Expect(exec.Command("git", "-C", repo, "init", "-b", "master").Run()).To(Succeed())
+			baseContent := "# Changelog\n\n## Unreleased\n\n- feat: base\n"
+			Expect(
+				os.WriteFile(filepath.Join(repo, "CHANGELOG.md"), []byte(baseContent), 0o600),
+			).To(Succeed())
+			Expect(exec.Command("git", "-C", repo, "add", "CHANGELOG.md").Run()).To(Succeed())
+			Expect(exec.Command("git", "-C", repo,
+				"-c", "user.name=Test", "-c", "user.email=test@example.com",
+				"commit", "-m", "base",
+			).Run()).To(Succeed())
+			baseSHA, err := exec.Command("git", "-C", repo, "rev-parse", "HEAD").Output()
+			Expect(err).NotTo(HaveOccurred())
+
+			Expect(os.WriteFile(
+				filepath.Join(repo, "CHANGELOG.md"),
+				[]byte("# Changelog\n\n## v1.0.0\n\n- feat: base\n"),
+				0o600,
+			)).To(Succeed())
+			Expect(exec.Command("git", "-C", repo,
+				"-c", "user.name=Test", "-c", "user.email=test@example.com",
+				"commit", "-am", "release v1.0.0",
+			).Run()).To(Succeed())
+
+			content, commitSHA, err := ops.FileAtCommit(ctx, repo, "HEAD^", "CHANGELOG.md")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(content)).To(Equal(baseContent))
+			Expect(commitSHA).To(Equal(strings.TrimSpace(string(baseSHA))))
+		},
+	)
 })

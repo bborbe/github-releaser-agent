@@ -43,9 +43,12 @@ type PlanOutput struct {
 	PreconditionFailed string `json:"precondition_failed,omitempty"`
 
 	// OriginalUnreleased is the raw ## Unreleased body (verbatim, line-endings
-	// preserved) captured at planning time. ai-review reads this from the task
-	// page — never re-derives it from the repo — so an attacker who modifies
-	// the repo between planning and review cannot mask drift.
+	// preserved) captured at planning time from the task's ref. It is the
+	// planning-time snapshot (used for the rewrite decision and traceability),
+	// not the ai-review comparison baseline: ai-review re-derives the baseline
+	// from the commit being cut in the workdir (pkg/steps_ai_review.go
+	// checkFaithfulness), so a bullet merged between planning and execution is
+	// present on both sides instead of reading as hallucinated.
 	OriginalUnreleased string `json:"original_unreleased,omitempty"`
 
 	// RewriteNeeded is true when the planning LLM judged the original body

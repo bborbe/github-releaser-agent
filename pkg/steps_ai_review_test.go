@@ -240,6 +240,14 @@ var _ = Describe("AIReviewStep", func() {
 			0o600,
 		)).To(Succeed())
 		fakeOps.CommittedFilesReturns([]string{"CHANGELOG.md"}, nil)
+		// Faithfulness baseline: the ## Unreleased body of the commit being
+		// cut (HEAD^ in the workdir), from which the final v1.0.0 body was
+		// rewritten.
+		fakeOps.FileAtCommitReturns(
+			[]byte("# Changelog\n\n## Unreleased\n\n- feat: add foo\n\n## v0.9.0\n\n- old\n"),
+			"1111111111111111111111111111111111111111",
+			nil,
+		)
 		return workdir
 	}
 
@@ -767,6 +775,235 @@ var _ = Describe("AIReviewStep", func() {
 			)
 		})
 
+		// The faithfulness comparison is keyed to the commit being cut
+		// (HEAD^ in the workdir), not to the planning-time snapshot at the
+		// task's ref. A bullet merged after the plan snapshot must read
+		// `present`; an invented bullet with no counterpart in the
+		// cut-commit baseline must still read `hallucinated`.
+		Context("faithfulness baseline keyed to the cut commit", func() {
+			// driveFaithfulRunnerFromPrompt simulates the faithfulness LLM:
+			// it parses the Original and Final blocks out of the prompt and
+			// marks each final entry present iff the identical line appears in
+			// the Original block, otherwise hallucinated. A build that feeds
+			// the stale plan snapshot into the Original block therefore
+			// reports the merged bullet as hallucinated — the pre-fix defect.
+			driveFaithfulRunnerFromPrompt := func() {
+				fakeRunner.RunStub = func(
+					_ context.Context,
+					prompt string,
+				) (*claudelib.ClaudeResult, error) {
+					const originalMarker = "\n\n## Original ## Unreleased body\n\n"
+					originalStart := strings.Index(prompt, originalMarker)
+					Expect(originalStart).NotTo(Equal(-1))
+					originalStart += len(originalMarker)
+					finalSep := strings.Index(prompt[originalStart:], "\n\n## Final ")
+					Expect(finalSep).NotTo(Equal(-1))
+					original := prompt[originalStart : originalStart+finalSep]
+					const bodySep = " body\n\n"
+					finalBodyOffset := strings.Index(
+						prompt[originalStart+finalSep:],
+						bodySep,
+					)
+					Expect(finalBodyOffset).NotTo(Equal(-1))
+					finalBody := prompt[originalStart+finalSep+finalBodyOffset+len(bodySep):]
+					originalLines := splitNonEmptyLines(original)
+					perEntry := make([]map[string]string, 0, len(originalLines))
+					for _, line := range originalLines {
+						perEntry = append(perEntry, map[string]string{
+							"entry":   line,
+							"verdict": pkg.FaithfulnessPresent,
+							"note":    "preserved",
+						})
+					}
+					extras := make([]map[string]string, 0)
+					for _, line := range splitNonEmptyLines(finalBody) {
+						found := false
+						for _, o := range originalLines {
+							if o == line {
+								found = true
+								break
+							}
+						}
+						if !found {
+							extras = append(extras, map[string]string{
+								"entry":   line,
+								"verdict": pkg.FaithfulnessHallucinated,
+								"note":    "not derivable from the original",
+							})
+						}
+					}
+					overall := pkg.OverallPass
+					if len(extras) > 0 {
+						overall = pkg.OverallFail
+					}
+					return &claudelib.ClaudeResult{
+						Result: mustJSON(map[string]interface{}{
+							"per_entry": perEntry,
+							"extras":    extras,
+							"overall":   overall,
+						}),
+					}, nil
+				}
+			}
+
+			// makeTask builds a task markdown with the given plan
+			// original_unreleased and workdir.
+			makeTask := func(planOriginal, workdir string) string {
+				const fm = "---\n" +
+					"status: in_progress\n" +
+					"phase: ai_review\n" +
+					"assignee: github-releaser-agent\n" +
+					"task_type: github-release\n" +
+					"repo: bborbe/example\n" +
+					"task_identifier: gh-release-001\n" +
+					"---\n\n"
+				plan := "## Plan\n\n```json\n" +
+					mustJSON(map[string]string{
+						"outcome":             "ready",
+						"next_version":        "1.0.0",
+						"next_version_header": "## v1.0.0",
+						"original_unreleased": planOriginal,
+					}) + "\n```\n\n"
+				result := "## Result\n\n```json\n" +
+					mustJSON(map[string]string{
+						"outcome":    "released",
+						"path":       "direct-push",
+						"commit_sha": "abc1234",
+						"tag":        "v1.0.0",
+						"workdir":    workdir,
+						"local_tag":  "v1.0.0",
+					}) + "\n```\n"
+				return fm + plan + result
+			}
+
+			It(
+				"bullet merged after the plan snapshot reads present against the cut-commit baseline",
+				func() {
+					const mergedBullet = "- fix: who-needs-me no longer lists a rendered closer"
+					Expect(os.WriteFile(
+						filepath.Join(tmpDir, "CHANGELOG.md"),
+						[]byte(
+							"# Changelog\n\n## v1.0.0\n\n- feat: base\n"+mergedBullet+"\n",
+						),
+						0o600,
+					)).To(Succeed())
+					// The cut commit (HEAD^) carries the bullet the planning
+					// snapshot at ref lacks.
+					fakeOps.FileAtCommitReturns(
+						[]byte(
+							"# Changelog\n\n## Unreleased\n\n- feat: base\n"+mergedBullet+
+								"\n\n## v0.9.0\n\n- old\n",
+						),
+						"2222222222222222222222222222222222222222",
+						nil,
+					)
+					driveFaithfulRunnerFromPrompt()
+					fakeClient.TagExistsReturns("abc1234", nil)
+					fakeClient.ResolveTagCommitReturns("abc1234", nil)
+					fakeClient.FetchChangelogReturns(
+						[]byte("# Changelog\n\n## v1.0.0\n\n- feat: base\n"+mergedBullet+"\n"),
+						nil,
+					)
+					DeferCleanup(func() { _ = os.RemoveAll(tmpDir) })
+
+					result, md := runStep(makeTask("- feat: base\n", tmpDir))
+
+					Expect(result.Status).To(Equal(agentlib.AgentStatusDone))
+					Expect(result.NextPhase).To(Equal("done"))
+
+					review := extractReview(md)
+					Expect(review.Approved).To(BeTrue())
+					Expect(review.Checks.FaithfulnessOK).To(BeTrue())
+					Expect(review.PerEntry).To(ContainElement(pkg.FaithfulnessVerdict{
+						Entry:   mergedBullet,
+						Verdict: pkg.FaithfulnessPresent,
+						Note:    "preserved",
+					}))
+
+					// The baseline came from the cut commit in the workdir,
+					// not from plan.OriginalUnreleased.
+					Expect(fakeOps.FileAtCommitCallCount()).To(Equal(1))
+					_, workdirArg, revArg, pathArg := fakeOps.FileAtCommitArgsForCall(0)
+					Expect(workdirArg).To(Equal(tmpDir))
+					Expect(revArg).To(Equal("HEAD^"))
+					Expect(pathArg).To(Equal("CHANGELOG.md"))
+					_, prompt := fakeRunner.RunArgsForCall(0)
+					Expect(prompt).To(ContainSubstring(mergedBullet))
+				},
+			)
+
+			It(
+				"invented bullet with no counterpart in the cut-commit baseline still reads hallucinated",
+				func() {
+					const invented = "- fix: invented change nobody merged"
+					Expect(os.WriteFile(
+						filepath.Join(tmpDir, "CHANGELOG.md"),
+						[]byte(
+							"# Changelog\n\n## v1.0.0\n\n- feat: base\n"+invented+"\n",
+						),
+						0o600,
+					)).To(Succeed())
+					fakeOps.FileAtCommitReturns(
+						[]byte(
+							"# Changelog\n\n## Unreleased\n\n- feat: base\n\n## v0.9.0\n\n- old\n",
+						),
+						"2222222222222222222222222222222222222222",
+						nil,
+					)
+					driveFaithfulRunnerFromPrompt()
+					fakeClient.TagExistsReturns("abc1234", nil)
+					fakeClient.ResolveTagCommitReturns("abc1234", nil)
+					fakeClient.FetchChangelogReturns(
+						[]byte("# Changelog\n\n## v1.0.0\n\n- feat: base\n"+invented+"\n"),
+						nil,
+					)
+					DeferCleanup(func() { _ = os.RemoveAll(tmpDir) })
+
+					result, md := runStep(makeTask("- feat: base\n", tmpDir))
+
+					Expect(fakeOps.PushCallCount()).To(Equal(0))
+					Expect(result.Status).To(Equal(agentlib.AgentStatusFailed))
+					Expect(result.NextPhase).To(Equal("human_review"))
+
+					review := extractReview(md)
+					Expect(review.Approved).To(BeFalse())
+					Expect(review.FailedChecks).To(ContainElement(pkg.CheckFaithfulness))
+					Expect(review.PerEntry).To(ContainElement(pkg.FaithfulnessVerdict{
+						Entry:   invented,
+						Verdict: pkg.FaithfulnessHallucinated,
+						Note:    "not derivable from the original",
+					}))
+				},
+			)
+
+			It(
+				"unreadable cut-commit baseline is an infra error, not a content verdict",
+				func() {
+					fakeOps.FileAtCommitReturns(
+						nil,
+						"",
+						errors.New("git show HEAD^:CHANGELOG.md: fatal"),
+					)
+					fakeClient.TagExistsReturns("abc1234", nil)
+					fakeClient.ResolveTagCommitReturns("abc1234", nil)
+					fakeClient.FetchChangelogReturns(
+						[]byte("# Changelog\n\n## v1.0.0\n\n- feat: base\n"),
+						nil,
+					)
+					DeferCleanup(func() { _ = os.RemoveAll(tmpDir) })
+
+					result, md := runStep(makeTask("- feat: base\n", tmpDir))
+
+					Expect(result.NextPhase).To(Equal("human_review"))
+
+					review := extractReview(md)
+					Expect(review.Overall).To(Equal(pkg.OverallInfraError))
+					Expect(review.InfraError).NotTo(BeEmpty())
+					Expect(review.FailedChecks).NotTo(ContainElement(pkg.CheckFaithfulness))
+				},
+			)
+		})
+
 		// Spec 058 prompt 3 — Req 11: LLM unavailable.
 		Context("ai-review LLM error", func() {
 			It("overall=unknown, approved=false, no push", func() {
@@ -953,6 +1190,11 @@ var _ = Describe("AIReviewStep", func() {
 						nil,
 					)
 					fakeOps.CommittedFilesReturns([]string{"CHANGELOG.md"}, nil)
+					fakeOps.FileAtCommitReturns(
+						[]byte("## Unreleased\n\n- feat\n"),
+						"1111111111111111111111111111111111111111",
+						nil,
+					)
 					fakeRunner.RunReturns(nil, errors.New("claude unavailable"))
 
 					result, md := runStep(taskWithResult("abc123", "v1.0.0", "released", workdir))
@@ -1047,6 +1289,11 @@ var _ = Describe("AIReviewStep", func() {
 					)
 					fakeOps.CommittedFilesReturns(
 						[]string{"CHANGELOG.md", ".claude-plugin/plugin.json"},
+						nil,
+					)
+					fakeOps.FileAtCommitReturns(
+						[]byte("## Unreleased\n\n- feat\n"),
+						"1111111111111111111111111111111111111111",
 						nil,
 					)
 					// Default BeforeEach stubFaithfulLLM produces pass.
@@ -1191,6 +1438,11 @@ var _ = Describe("AIReviewStep", func() {
 					)
 					// No manifests in the committed set — they were already at target.
 					fakeOps.CommittedFilesReturns([]string{"CHANGELOG.md"}, nil)
+					fakeOps.FileAtCommitReturns(
+						[]byte("## Unreleased\n\n- feat\n"),
+						"1111111111111111111111111111111111111111",
+						nil,
+					)
 					// Default BeforeEach stubFaithfulLLM produces pass.
 
 					result, md := runStep(taskWithResultWithWorkdir(workdir, "abc1234", "v1.0.0"))
