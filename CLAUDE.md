@@ -8,7 +8,7 @@ The headline reason to use prompts/specs: **safe unattended execution** inside a
 
 ### Choosing a Flow
 
-**Canonical guide: `~/Documents/workspaces/dark-factory/docs/choosing-a-flow.md`** — read it, don't second-guess from memory. 30-second decision:
+**Canonical guide: `~/code/dark-factory/docs/choosing-a-flow.md`** — read it, don't second-guess from memory. 30-second decision:
 
 1. Is this code that runs in build / production / CI? No → **Direct** (edit by hand, no dark-factory). Markdown, config, yaml land here.
 2. Yes — does the change carry a business-level "why" worth a permanent in-repo document? No → **Prompt**. Yes → **Spec → prompts**.
