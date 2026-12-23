@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-- fix: CLAUDE.md names `~/code/dark-factory/docs/choosing-a-flow.md` for the flow guide
+- fix: CLAUDE.md names the new code folder for the flow guide
 
 ## v0.14.2
 
