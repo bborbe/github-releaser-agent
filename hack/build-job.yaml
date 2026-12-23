@@ -97,8 +97,11 @@ spec:
         # clone carries no vendor directory. The local arm regenerates it through
         # `check-go-mod` before `docker build`; the cluster arm must do the same
         # here, or `go build -mod=vendor` fails on an empty vendor/modules.txt.
+        # The image is derived from the built ref's go.mod `go` directive by the
+        # renderer (`hack/build-cluster.sh` and `github-release-watcher`); the
+        # value below is the fallback when go.mod carries no directive.
         - name: vendor
-          image: golang:1.27.4
+          image: golang:1.27.5
           command: ["/bin/sh", "-c"]
           args:
             - |
