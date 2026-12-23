@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- fix: derive the `hack/build-job.yaml` `vendor` init container's Go image from the built ref's `go.mod` `go` directive (`hack/build-cluster.sh` renders `golang:<directive>`), and bump the template's fallback pin to `golang:1.27.5` to match `go.mod` — a Go bump no longer leaves the build job behind
+
 ## v0.14.3
 
 - fix: CLAUDE.md names the new code folder for the flow guide
