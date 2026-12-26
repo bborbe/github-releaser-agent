@@ -26,7 +26,7 @@ import (
 	"github.com/bborbe/github-releaser-agent/pkg/plugin"
 	"github.com/bborbe/github-releaser-agent/pkg/prompts"
 	"github.com/bborbe/validation"
-	domain "github.com/bborbe/vault-cli/pkg/domain"
+	domain "github.com/bborbe/vault/pkg/domain"
 	"github.com/golang/glog"
 )
 

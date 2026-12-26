@@ -25,7 +25,7 @@ import (
 	"github.com/bborbe/github-releaser-agent/pkg/maintainerconfig"
 	libkafka "github.com/bborbe/kafka"
 	libtime "github.com/bborbe/time"
-	domain "github.com/bborbe/vault-cli/pkg/domain"
+	domain "github.com/bborbe/vault/pkg/domain"
 )
 
 const serviceName = "maintainer-agent-github-releaser"

@@ -23,7 +23,7 @@ import (
 	"github.com/bborbe/github-releaser-agent/pkg/githubauth"
 	libsentry "github.com/bborbe/sentry"
 	"github.com/bborbe/service"
-	"github.com/bborbe/vault-cli/pkg/domain"
+	"github.com/bborbe/vault/pkg/domain"
 	"github.com/prometheus/client_golang/prometheus"
 )
 
