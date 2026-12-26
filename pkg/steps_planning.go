@@ -20,7 +20,7 @@ import (
 	"github.com/bborbe/github-releaser-agent/pkg/maintainerconfig"
 	"github.com/bborbe/github-releaser-agent/pkg/prompts"
 	"github.com/bborbe/github-releaser-agent/pkg/semver"
-	domain "github.com/bborbe/vault-cli/pkg/domain"
+	domain "github.com/bborbe/vault/pkg/domain"
 	"github.com/golang/glog"
 )
 
