@@ -203,19 +203,44 @@ func rateLimitClass(resp *http.Response) libhttp.RateLimitClass {
 	}
 }
 
-// readAndRestoreBody reads resp.Body to EOF and replaces it with a fresh
-// reader over the same bytes, so the caller still reads the full body.
+// rateLimitBodyPeekBytes bounds how much of a rate-limit response body is
+// buffered for classification.
+const rateLimitBodyPeekBytes = 4096
+
+// readAndRestoreBody reads at most rateLimitBodyPeekBytes of resp.Body and
+// replaces resp.Body with a reader that replays those bytes followed by the
+// unread remainder, so the caller still reads the full body. A read error is
+// not swallowed: it re-surfaces on the caller's own read, after the prefix.
 func readAndRestoreBody(resp *http.Response) []byte {
 	if resp == nil || resp.Body == nil {
 		return nil
 	}
-	body, err := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	resp.Body = io.NopCloser(bytes.NewReader(body))
-	if err != nil {
-		return nil
+	prefix, readErr := io.ReadAll(io.LimitReader(resp.Body, rateLimitBodyPeekBytes))
+	rest := io.Reader(resp.Body)
+	if readErr != nil {
+		rest = rateLimitErrReader{err: readErr}
 	}
-	return body
+	resp.Body = rateLimitPeekedBody{
+		Reader: io.MultiReader(bytes.NewReader(prefix), rest),
+		Closer: resp.Body,
+	}
+	return prefix
+}
+
+// rateLimitPeekedBody replays a buffered prefix before the rest of the
+// original body and closes the original body.
+type rateLimitPeekedBody struct {
+	io.Reader
+	io.Closer
+}
+
+// rateLimitErrReader returns err on every read.
+type rateLimitErrReader struct {
+	err error
+}
+
+func (r rateLimitErrReader) Read([]byte) (int, error) {
+	return 0, r.err
 }
 
 // isRateLimited reports whether the response is a rate-limit response: a 429,
