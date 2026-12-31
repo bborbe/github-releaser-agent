@@ -6,7 +6,9 @@ package githubapimetrics_test
 
 import (
 	"errors"
+	"io"
 	"net/http"
+	"strings"
 
 	"github.com/bborbe/github-releaser-agent/pkg/githubapimetrics"
 	. "github.com/onsi/ginkgo/v2"
@@ -125,13 +127,15 @@ var _ = Describe("New", func() {
 					"cluster":    "test-cluster",
 				})).To(Equal(0.0), "calls %s/%s", bucket, outcome)
 			}
-			Expect(sampleValue(registry, "github_api_rate_limited_total", map[string]string{
-				"service":    githubapimetrics.ServiceName,
-				"credential": "test",
-				"bucket":     bucket,
-				"class":      "unclassified",
-				"cluster":    "test-cluster",
-			})).To(Equal(0.0), "rate limited %s", bucket)
+			for _, class := range []string{"primary", "secondary", "unclassified"} {
+				Expect(sampleValue(registry, "github_api_rate_limited_total", map[string]string{
+					"service":    githubapimetrics.ServiceName,
+					"credential": "test",
+					"bucket":     bucket,
+					"class":      class,
+					"cluster":    "test-cluster",
+				})).To(Equal(0.0), "rate limited %s/%s", bucket, class)
+			}
 		}
 	})
 
@@ -191,12 +195,12 @@ var _ = Describe("counting transport", func() {
 		})
 	}
 
-	rateLimitedValue := func(bucket string) float64 {
+	rateLimitedValue := func(bucket, class string) float64 {
 		return sampleValue(registry, "github_api_rate_limited_total", map[string]string{
 			"service":    githubapimetrics.ServiceName,
 			"credential": "test",
 			"bucket":     bucket,
-			"class":      "unclassified",
+			"class":      class,
 			"cluster":    "test-cluster",
 		})
 	}
@@ -265,7 +269,7 @@ var _ = Describe("counting transport", func() {
 
 		Expect(callValue(githubapimetrics.BucketCore, githubapimetrics.OutcomeError)).
 			To(Equal(1.0))
-		Expect(rateLimitedValue(githubapimetrics.BucketCore)).To(Equal(0.0))
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "unclassified")).To(Equal(0.0))
 	})
 
 	It("counts a 429 as one error plus one unclassified rate-limit", func() {
@@ -284,11 +288,11 @@ var _ = Describe("counting transport", func() {
 
 		Expect(callValue(githubapimetrics.BucketCore, githubapimetrics.OutcomeError)).
 			To(Equal(1.0))
-		Expect(rateLimitedValue(githubapimetrics.BucketCore)).To(Equal(1.0))
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "unclassified")).To(Equal(1.0))
 	})
 
-	DescribeTable("counts a rate-limiting 403 as unclassified",
-		func(header http.Header) {
+	DescribeTable("counts a rate-limiting 403 under its class",
+		func(header http.Header, wantClass string) {
 			transport := metrics.Transport(
 				roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 					return &http.Response{
@@ -304,12 +308,78 @@ var _ = Describe("counting transport", func() {
 
 			Expect(callValue(githubapimetrics.BucketCore, githubapimetrics.OutcomeError)).
 				To(Equal(1.0))
-			Expect(rateLimitedValue(githubapimetrics.BucketCore)).To(Equal(1.0))
+			for _, class := range []string{"primary", "secondary", "unclassified"} {
+				want := 0.0
+				if class == wantClass {
+					want = 1.0
+				}
+				Expect(rateLimitedValue(githubapimetrics.BucketCore, class)).To(Equal(want))
+			}
 		},
 		Entry("X-RateLimit-Remaining: 0",
-			http.Header{"X-Ratelimit-Remaining": []string{"0"}}),
-		Entry("Retry-After", http.Header{"Retry-After": []string{"60"}}),
+			http.Header{"X-Ratelimit-Remaining": []string{"0"}}, "primary"),
+		Entry("Retry-After", http.Header{"Retry-After": []string{"60"}}, "secondary"),
 	)
+
+	It("labels a primary rate limit with class primary", func() {
+		const body = `{"message":"API rate limit exceeded"}`
+		transport := metrics.Transport(
+			roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusTooManyRequests,
+					Header:     http.Header{"X-Ratelimit-Remaining": []string{"0"}},
+					Body:       io.NopCloser(strings.NewReader(body)),
+				}, nil
+			}),
+		)
+
+		_, err := transport.RoundTrip(newRequest("/repos/o/r/tags"))
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "primary")).To(Equal(1.0))
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "secondary")).To(Equal(0.0))
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "unclassified")).To(Equal(0.0))
+	})
+
+	It("labels a secondary rate limit with class secondary", func() {
+		const body = `{"message":"You have exceeded a secondary rate limit"}`
+		transport := metrics.Transport(
+			roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusTooManyRequests,
+					Header:     http.Header{"Retry-After": []string{"1"}},
+					Body:       io.NopCloser(strings.NewReader(body)),
+				}, nil
+			}),
+		)
+
+		_, err := transport.RoundTrip(newRequest("/repos/o/r/tags"))
+		Expect(err).NotTo(HaveOccurred())
+
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "secondary")).To(Equal(1.0))
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "primary")).To(Equal(0.0))
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "unclassified")).To(Equal(0.0))
+	})
+
+	It("leaves the response body readable for the caller after classifying", func() {
+		const body = `{"message":"API rate limit exceeded"}`
+		transport := metrics.Transport(
+			roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusTooManyRequests,
+					Header:     http.Header{"X-Ratelimit-Remaining": []string{"0"}},
+					Body:       io.NopCloser(strings.NewReader(body)),
+				}, nil
+			}),
+		)
+
+		resp, err := transport.RoundTrip(newRequest("/repos/o/r/tags"))
+		Expect(err).NotTo(HaveOccurred())
+		read, readErr := io.ReadAll(resp.Body)
+		Expect(readErr).NotTo(HaveOccurred())
+		Expect(string(read)).To(Equal(body))
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "primary")).To(Equal(1.0))
+	})
 
 	It("does not count a plain 403 as rate limited", func() {
 		transport := metrics.Transport(
@@ -327,6 +397,6 @@ var _ = Describe("counting transport", func() {
 
 		Expect(callValue(githubapimetrics.BucketCore, githubapimetrics.OutcomeError)).
 			To(Equal(1.0))
-		Expect(rateLimitedValue(githubapimetrics.BucketCore)).To(Equal(0.0))
+		Expect(rateLimitedValue(githubapimetrics.BucketCore, "unclassified")).To(Equal(0.0))
 	})
 })
