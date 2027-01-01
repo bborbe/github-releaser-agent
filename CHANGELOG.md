@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- test: start the binary with an empty environment in the main suite, so an agent pod's own `TASK_CONTENT` / `TASK_ID` / `BRANCH` cannot reach it
+
 ## v0.16.1
 
 - fix: accumulate the previously pushed github_api_* counter values before the run-once Pushgateway push, so increase() counts each run instead of reading a flat series
