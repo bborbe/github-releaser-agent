@@ -34,6 +34,11 @@ var _ = Describe("Main", func() {
 
 	It("accepts --cluster and still fails on the missing required task input", func() {
 		command := exec.Command(binaryPath, "--cluster", "nuke-dev")
+		// An empty environment, not the inherited one: an agent pod running this
+		// suite as a gate carries its own TASK_CONTENT, TASK_ID and BRANCH, and
+		// with those set the binary no longer misses its task input but starts
+		// working on that pod's task.
+		command.Env = []string{}
 		session, err := gexec.Start(command, GinkgoWriter, GinkgoWriter)
 		Expect(err).NotTo(HaveOccurred())
 		Eventually(session).Should(gexec.Exit())
